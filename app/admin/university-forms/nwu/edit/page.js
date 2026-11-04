@@ -61,6 +61,7 @@ function EditCourseDUTContent() {
     const [languageSubjects, setLanguageSubjects] = useState([]);
     const [careerChoiceDraft, setCareerChoiceDraft] = useState("");
     const [noteDraft, setNoteDraft] = useState("");
+    const [majorDraft, setMajorDraft] = useState("");
 
     const [formData, setFormData] = useState({
         courseName: "",
@@ -177,6 +178,7 @@ function EditCourseDUTContent() {
             ...prev,
             majoring: [...prev.majoring, major],
         }));
+        setMajorDraft("");
     };
 
     const removeMajor = (index) => {
@@ -686,17 +688,26 @@ function EditCourseDUTContent() {
                         ))}
                         <input
                             type="text"
-                            placeholder="Type a major and press Enter"
+                            value={majorDraft}
+                            onChange={(e) => setMajorDraft(e.target.value)}
+                            placeholder="Type a major"
                             className={formStyles.input}
                             disabled={isLoading}
                             onKeyDown={(e) => {
                                 if (e.key === "Enter") {
                                     e.preventDefault();
-                                    addMajor(e.currentTarget.value);
-                                    e.currentTarget.value = "";
+                                    addMajor(majorDraft);
                                 }
                             }}
                         />
+                        <button
+                            type="button"
+                            onClick={() => addMajor(majorDraft)}
+                            className={formStyles.addBtn}
+                            disabled={isLoading || !majorDraft.trim()}
+                        >
+                            <FiPlus /> Add Major
+                        </button>
                     </div>
 
                     <div className={formStyles.fieldGroup}>
