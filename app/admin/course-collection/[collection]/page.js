@@ -32,6 +32,7 @@ const UNIVERSITIES_WITH_FORMS = [
     // new forms without AI
     "cput",
     "dut",
+    "nwu",
 ];
 
 const getUniversityDisplayName = (collectionName) => {
@@ -67,6 +68,12 @@ const getUniversityDisplayName = (collectionName) => {
     return map[collectionName] || collectionName?.toUpperCase() || "";
 };
 
+const getCampusName = (campus) => {
+    if (typeof campus === "string") return campus;
+    if (!campus || typeof campus !== "object") return "";
+    return campus.name || campus.campusName || campus.title || "";
+};
+
 export default function CourseCollectionDetailPage() {
     const router = useRouter();
     const params = useParams();
@@ -99,7 +106,9 @@ export default function CourseCollectionDetailPage() {
         const filtered = courses.filter((course) => {
             const name = course.courseName?.toLowerCase() || "";
             const code = course.courseCode?.toLowerCase() || "";
-            const major = course.majoring?.toLowerCase() || "";
+            const major = Array.isArray(course.majoring)
+                ? course.majoring.join(" ").toLowerCase()
+                : course.majoring?.toLowerCase() || "";
             return (
                 name.includes(term) ||
                 code.includes(term) ||
@@ -255,29 +264,25 @@ export default function CourseCollectionDetailPage() {
                             </div>
                         )}
 
-                        {(["nmu", "ufs", "unizulu"].includes(collection.toLowerCase())
-                            ? course.faculty
-                            : course.majoring) && (
+                        {course.faculty && (
                             <p className={styles.subtext}>
-                                {["nmu", "ufs", "unizulu"].includes(
-                                    collection.toLowerCase(),
-                                )
-                                    ? "Faculty"
-                                    : "Major"}
-                                :{" "}
-                                {["nmu", "ufs", "unizulu"].includes(
-                                    collection.toLowerCase(),
-                                )
-                                    ? course.faculty
-                                    : course.majoring}
+                                Faculty: {course.faculty}
                             </p>
                         )}
 
                         {Array.isArray(course.campuses) &&
-                            course.campuses.length > 0 && (
+                            course.campuses
+                                .map(getCampusName)
+                                .filter(Boolean).length > 0 && (
                                 <div className={styles.campusRow}>
                                     <FiHome />
-                                    <span>{course.campuses.join(", ")}</span>
+                                    <span>
+                                        Campus:{" "}
+                                        {course.campuses
+                                            .map(getCampusName)
+                                            .filter(Boolean)
+                                            .join(", ")}
+                                    </span>
                                 </div>
                             )}
                     </article>

@@ -12,7 +12,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata = {
-    title: "matric2succes Dashboard",
+    title: "MyMatric2Success Dashboard",
     description: "Your pathway to university success",
     icons: {
         icon: "/favicon.ico",

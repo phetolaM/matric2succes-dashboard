@@ -12,6 +12,8 @@ import NMUCourseSchema from "./NMUCourseSchema.js";
 
 // new imports without AI
 import CPUTCourseSchema from "./CPUTCourseSchema.js";
+import NWUCourseSchema from "./NWUCourseSchema.js";
+import DUTCourseSchema from "./DUTCourseSchema.js";
 
 // Import more university schemas as you create them
 // import UCTCourseSchema from "./UCTCourseSchema.js";
@@ -34,6 +36,8 @@ export const universitySchemas = {
 
     // courses without AI
     cput: CPUTCourseSchema,
+    dut: DUTCourseSchema,
+    nwu: NWUCourseSchema,
     // up: UPCourseSchema,
     // uwc: UWCCourseSchema,
     // Add more universities here as you create their schemas
