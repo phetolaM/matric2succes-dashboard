@@ -50,6 +50,8 @@ const NWUCourseSchema = new mongoose.Schema(
             type: [
                 {
                     subjectId: { type: String },
+                    homeLanguageSubjects: { type: [String], default: [] },
+                    additionalLanguageSubjects: { type: [String], default: [] },
                     homeLanguagePercentage: { type: Number, min: 0, max: 100 },
                     additionalLanguagePercentage: {
                         type: Number,
@@ -81,10 +83,21 @@ const NWUCourseSchema = new mongoose.Schema(
                             subjectId: { type: String, required: true },
                             role: {
                                 type: String,
-                                enum: ["home", "additional", "either"],
+                                enum: ["home", "additional", "either", "both"],
                                 default: "either",
                             },
+                            subjectOnly: { type: Boolean, default: false },
                             percentage: { type: Number, min: 0, max: 100 },
+                            homeLanguagePercentage: {
+                                type: Number,
+                                min: 0,
+                                max: 100,
+                            },
+                            additionalLanguagePercentage: {
+                                type: Number,
+                                min: 0,
+                                max: 100,
+                            },
                         },
                     ],
                 },

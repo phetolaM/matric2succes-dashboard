@@ -138,9 +138,41 @@ function EditCourseDUTContent() {
                 careerChoices: Array.isArray(course.careerChoices)
                     ? course.careerChoices
                     : [],
-                languageRequirements: course.languageRequirements || [],
+                languageRequirements: (course.languageRequirements || []).map(
+                    (requirement) => ({
+                        ...requirement,
+                        homeLanguageSubjects:
+                            requirement.homeLanguageSubjects?.length
+                                ? requirement.homeLanguageSubjects
+                                : requirement.subjectId
+                                  ? [requirement.subjectId]
+                                  : [],
+                        additionalLanguageSubjects:
+                            requirement.additionalLanguageSubjects?.length
+                                ? requirement.additionalLanguageSubjects
+                                : requirement.subjectId
+                                  ? [requirement.subjectId]
+                                  : [],
+                    }),
+                ),
                 languageRequirementRules:
-                    course.languageRequirementRules || [],
+                    (course.languageRequirementRules || []).map((rule) => ({
+                        ...rule,
+                        conditions: (rule.conditions || []).map((condition) => ({
+                            ...condition,
+                            homeLanguagePercentage:
+                                condition.homeLanguagePercentage ??
+                                (condition.role === "either"
+                                    ? (condition.percentage ?? "")
+                                    : ""),
+                            additionalLanguagePercentage:
+                                condition.additionalLanguagePercentage ??
+                                (condition.role === "either"
+                                    ? (condition.percentage ?? "")
+                                    : ""),
+                            subjectOnly: Boolean(condition.subjectOnly),
+                        })),
+                    })),
                 subjectRequirements: course.subjectRequirements || [],
                 subjectRequirementGroups: course.subjectRequirementGroups || [],
             });
@@ -253,6 +285,8 @@ function EditCourseDUTContent() {
                 ...prev.languageRequirements,
                 {
                     subjectId: "",
+                    homeLanguageSubjects: [],
+                    additionalLanguageSubjects: [],
                     homeLanguagePercentage: "",
                     additionalLanguagePercentage: "",
                 },
@@ -265,6 +299,142 @@ function EditCourseDUTContent() {
             ...prev,
             languageRequirements: prev.languageRequirements.map((item, i) =>
                 i === index ? { ...item, [key]: value } : item,
+            ),
+        }));
+    };
+
+    const toggleLanguageRequirementSubject = (index, role, subjectId) => {
+        setFormData((prev) => ({
+            ...prev,
+            languageRequirements: prev.languageRequirements.map((item, i) => {
+                if (i !== index) return item;
+                const key =
+                    role === "home"
+                        ? "homeLanguageSubjects"
+                        : "additionalLanguageSubjects";
+                const subjects = item[key] || [];
+                return {
+                    ...item,
+                    [key]: subjects.includes(subjectId)
+                        ? subjects.filter((id) => id !== subjectId)
+                        : [...subjects, subjectId],
+                };
+            }),
+        }));
+    };
+
+    const addLanguageRule = () => {
+        setFormData((prev) => ({
+            ...prev,
+            languageRequirementRules: [
+                ...prev.languageRequirementRules,
+                {
+                    operator: "either",
+                    conditions: [
+                        {
+                            subjectId: "",
+                            role: "either",
+                            subjectOnly: false,
+                            percentage: "",
+                            homeLanguagePercentage: "",
+                            additionalLanguagePercentage: "",
+                        },
+                    ],
+                },
+            ],
+        }));
+    };
+
+    const updateLanguageRule = (index, key, value) => {
+        setFormData((prev) => ({
+            ...prev,
+            languageRequirementRules: prev.languageRequirementRules.map(
+                (rule, i) => (i === index ? { ...rule, [key]: value } : rule),
+            ),
+        }));
+    };
+
+    const updateLanguageCondition = (ruleIndex, conditionIndex, key, value) => {
+        setFormData((prev) => ({
+            ...prev,
+            languageRequirementRules: prev.languageRequirementRules.map(
+                (rule, i) =>
+                    i === ruleIndex
+                        ? {
+                              ...rule,
+                              conditions: rule.conditions.map((condition, j) =>
+                                  j === conditionIndex
+                                      ? { ...condition, [key]: value }
+                                      : condition,
+                              ),
+                          }
+                        : rule,
+            ),
+        }));
+    };
+
+    const getAvailableLanguageSubjectsForRule = (
+        ruleIndex,
+        conditionIndex,
+    ) => {
+        const selectedSubjectIds =
+            formData.languageRequirementRules[ruleIndex]?.conditions
+                .map((condition, index) =>
+                    index === conditionIndex ? null : condition.subjectId,
+                )
+                .filter(Boolean) || [];
+        return languageSubjects.filter(
+            (subject) => !selectedSubjectIds.includes(subject._id),
+        );
+    };
+
+    const addLanguageCondition = (ruleIndex) => {
+        setFormData((prev) => ({
+            ...prev,
+            languageRequirementRules: prev.languageRequirementRules.map(
+                (rule, i) =>
+                    i === ruleIndex
+                        ? {
+                              ...rule,
+                              conditions: [
+                                  ...rule.conditions,
+                                  {
+                                      subjectId: "",
+                                      role: "either",
+                                      subjectOnly: false,
+                                      percentage: "",
+                                      homeLanguagePercentage: "",
+                                      additionalLanguagePercentage: "",
+                                  },
+                              ],
+                          }
+                        : rule,
+            ),
+        }));
+    };
+
+    const removeLanguageCondition = (ruleIndex, conditionIndex) => {
+        setFormData((prev) => ({
+            ...prev,
+            languageRequirementRules: prev.languageRequirementRules.map(
+                (rule, i) =>
+                    i === ruleIndex
+                        ? {
+                              ...rule,
+                              conditions: rule.conditions.filter(
+                                  (_, j) => j !== conditionIndex,
+                              ),
+                          }
+                        : rule,
+            ),
+        }));
+    };
+
+    const removeLanguageRule = (index) => {
+        setFormData((prev) => ({
+            ...prev,
+            languageRequirementRules: prev.languageRequirementRules.filter(
+                (_, i) => i !== index,
             ),
         }));
     };
@@ -477,9 +647,17 @@ function EditCourseDUTContent() {
                 languageRequirementOperator:
                     formData.languageRequirementOperator,
                 languageRequirements: formData.languageRequirements
-                    .filter((r) => r.subjectId)
+                    .filter(
+                        (r) =>
+                            r.subjectId ||
+                            r.homeLanguageSubjects?.length ||
+                            r.additionalLanguageSubjects?.length,
+                    )
                     .map((r) => ({
-                        subjectId: r.subjectId,
+                        subjectId: r.subjectId || undefined,
+                        homeLanguageSubjects: r.homeLanguageSubjects || [],
+                        additionalLanguageSubjects:
+                            r.additionalLanguageSubjects || [],
                         homeLanguagePercentage: r.homeLanguagePercentage
                             ? Number(r.homeLanguagePercentage)
                             : undefined,
@@ -495,12 +673,30 @@ function EditCourseDUTContent() {
                         .filter(
                             (condition) =>
                                 condition.subjectId &&
-                                condition.percentage !== "",
+                                (condition.subjectOnly ||
+                                    (condition.role === "either"
+                                        ? condition.homeLanguagePercentage !== "" &&
+                                          condition.homeLanguagePercentage != null &&
+                                          condition.additionalLanguagePercentage !== "" &&
+                                          condition.additionalLanguagePercentage != null
+                                        : condition.percentage !== "")),
                         )
                         .map((condition) => ({
                             subjectId: condition.subjectId,
                             role: condition.role,
-                            percentage: normInt(condition.percentage),
+                            subjectOnly: Boolean(condition.subjectOnly),
+                            ...(condition.role === "either"
+                                ? {
+                                      homeLanguagePercentage: normInt(
+                                          condition.homeLanguagePercentage,
+                                      ),
+                                      additionalLanguagePercentage: normInt(
+                                          condition.additionalLanguagePercentage,
+                                      ),
+                                  }
+                                : {
+                                      percentage: normInt(condition.percentage),
+                                  }),
                         })),
                     }))
                     .filter((rule) => rule.conditions.length > 0),
@@ -989,15 +1185,10 @@ function EditCourseDUTContent() {
                     <h2 className={formStyles.sectionTitle}>
                         Language Requirements
                     </h2>
-                    <p
-                        style={{
-                            fontSize: "0.9em",
-                            color: "#666",
-                            marginBottom: "1rem",
-                        }}
-                    >
-                        Add languages with different percentage requirements for
-                        Home Language vs Additional Language
+                    <p style={{ color: "#666", marginBottom: "1rem" }}>
+                        Select the accepted Home Language and Additional/FAL
+                        subjects. Percentages are not required for this type of
+                        requirement.
                     </p>
                     <div className={formStyles.arrayField}>
                         {formData.languageRequirements.map((req, idx) => (
@@ -1011,78 +1202,81 @@ function EditCourseDUTContent() {
                                     backgroundColor: "#f9fafb",
                                 }}
                             >
-                                <div className={formStyles.fieldGroup}>
-                                    <label className={formStyles.label}>
-                                        Language
-                                    </label>
-                                    <select
-                                        value={req.subjectId}
-                                        onChange={(e) =>
-                                            updateLanguageRequirement(
-                                                idx,
-                                                "subjectId",
-                                                e.target.value,
-                                            )
-                                        }
-                                        className={formStyles.input}
-                                    >
-                                        <option value="">
-                                            -- select language --
-                                        </option>
-                                        {getAvailableLanguageSubjects(idx).map(
-                                            (s) => (
-                                                <option
-                                                    key={s._id}
-                                                    value={s._id}
+                                {[
+                                    ["home", "Home Language subjects"],
+                                    [
+                                        "additional",
+                                        "Additional/FAL Language subjects",
+                                    ],
+                                ].map(([role, label]) => {
+                                    const key =
+                                        role === "home"
+                                            ? "homeLanguageSubjects"
+                                            : "additionalLanguageSubjects";
+                                    return (
+                                        <div
+                                            key={role}
+                                            className={formStyles.fieldGroup}
+                                        >
+                                            <label className={formStyles.label}>
+                                                {label}
+                                            </label>
+                                            <div
+                                                className={
+                                                    formStyles.languageOptions
+                                                }
+                                            >
+                                                <label
+                                                    className={
+                                                        formStyles.languageOption
+                                                    }
                                                 >
-                                                    {s.name}
-                                                </option>
-                                            ),
-                                        )}
-                                    </select>
-                                </div>
-
-                                <div className={formStyles.fieldGroup}>
-                                    <label className={formStyles.label}>
-                                        Home Language %
-                                    </label>
-                                    <input
-                                        type="number"
-                                        placeholder="Optional"
-                                        value={req.homeLanguagePercentage}
-                                        onChange={(e) =>
-                                            updateLanguageRequirement(
-                                                idx,
-                                                "homeLanguagePercentage",
-                                                e.target.value,
-                                            )
-                                        }
-                                        className={formStyles.input}
-                                        min="0"
-                                        max="100"
-                                    />
-                                </div>
-
-                                <div className={formStyles.fieldGroup}>
-                                    <label className={formStyles.label}>
-                                        Additional Language %
-                                    </label>
-                                    <input
-                                        type="number"
-                                        placeholder="Optional"
-                                        value={req.additionalLanguagePercentage}
-                                        onChange={(e) =>
-                                            updateLanguageRequirement(
-                                                idx,
-                                                "additionalLanguagePercentage",
-                                                e.target.value,
-                                            )
-                                        }
-                                        className={formStyles.input}
-                                        min="0"
-                                        max="100"
-                                    />
-                                </div>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={Boolean(
+                                                            req[key]?.includes(
+                                                                "all",
+                                                            ),
+                                                        )}
+                                                        onChange={() =>
+                                                            toggleLanguageRequirementSubject(
+                                                                idx,
+                                                                role,
+                                                                "all",
+                                                            )
+                                                        }
+                                                    />
+                                                    Any language
+                                                </label>
+                                                {languageSubjects.map((subject) => (
+                                                    <label
+                                                        key={subject._id}
+                                                        className={
+                                                            formStyles.languageOption
+                                                        }
+                                                    >
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={Boolean(
+                                                                req[key]?.includes(
+                                                                    subject._id,
+                                                                ),
+                                                            )}
+                                                            onChange={() =>
+                                                                toggleLanguageRequirementSubject(
+                                                                    idx,
+                                                                    role,
+                                                                    subject._id,
+                                                                )
+                                                            }
+                                                        />
+                                                        {subject.name}
+                                                    </label>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
 
                                 <button
                                     type="button"
@@ -1106,6 +1300,223 @@ function EditCourseDUTContent() {
                             <FiPlus /> Add Language Requirement
                         </button>
                     </div>
+                </div>
+
+                {/* Language Requirement Rules */}
+                <div className={formStyles.section}>
+                    <h2 className={formStyles.sectionTitle}>
+                        Language Requirement Rules
+                    </h2>
+                    <p style={{ color: "#666", marginBottom: "1rem" }}>
+                        Rules are combined with AND. Conditions within a rule
+                        can be either OR or AND.
+                    </p>
+                    {formData.languageRequirementRules.map((rule, ruleIdx) => (
+                        <div
+                            key={ruleIdx}
+                            style={{
+                                border: "1px solid #d1d5db",
+                                padding: "1rem",
+                                marginBottom: "1rem",
+                                borderRadius: "8px",
+                            }}
+                        >
+                            <select
+                                value={rule.operator}
+                                onChange={(e) =>
+                                    updateLanguageRule(
+                                        ruleIdx,
+                                        "operator",
+                                        e.target.value,
+                                    )
+                                }
+                                className={formStyles.input}
+                                disabled={isLoading}
+                            >
+                                <option value="either">
+                                    Either condition (OR)
+                                </option>
+                                <option value="both">
+                                    All conditions (AND)
+                                </option>
+                            </select>
+                            {rule.conditions.map((condition, conditionIdx) => (
+                                <div
+                                    key={conditionIdx}
+                                    className={formStyles.arrayItem}
+                                >
+                                    <select
+                                        value={condition.subjectId}
+                                        onChange={(e) =>
+                                            updateLanguageCondition(
+                                                ruleIdx,
+                                                conditionIdx,
+                                                "subjectId",
+                                                e.target.value,
+                                            )
+                                        }
+                                        className={formStyles.input}
+                                        disabled={isLoading}
+                                    >
+                                        <option value="">
+                                            -- select language --
+                                        </option>
+                                        <option value="all">Any language</option>
+                                        {getAvailableLanguageSubjectsForRule(
+                                            ruleIdx,
+                                            conditionIdx,
+                                        ).map((subject) => (
+                                            <option
+                                                key={subject._id}
+                                                value={subject._id}
+                                            >
+                                                {subject.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <select
+                                        value={condition.role}
+                                        onChange={(e) =>
+                                            updateLanguageCondition(
+                                                ruleIdx,
+                                                conditionIdx,
+                                                "role",
+                                                e.target.value,
+                                            )
+                                        }
+                                        className={formStyles.input}
+                                        disabled={isLoading}
+                                    >
+                                        <option value="either">
+                                            Home or additional
+                                        </option>
+                                        <option value="home">
+                                            Home language
+                                        </option>
+                                        <option value="additional">
+                                            Additional language
+                                        </option>
+                                                <option value="both">
+                                                    Home AND additional
+                                                </option>
+                                    </select>
+                                    {condition.role === "either" ? (
+                                        <>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                max="100"
+                                                placeholder="Home language minimum %"
+                                                value={
+                                                    condition.homeLanguagePercentage ??
+                                                    ""
+                                                }
+                                                onChange={(e) =>
+                                                    updateLanguageCondition(
+                                                        ruleIdx,
+                                                        conditionIdx,
+                                                        "homeLanguagePercentage",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                className={formStyles.input}
+                                                disabled={isLoading}
+                                            />
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                max="100"
+                                                placeholder="Additional language minimum %"
+                                                value={
+                                                    condition.additionalLanguagePercentage ??
+                                                    ""
+                                                }
+                                                onChange={(e) =>
+                                                    updateLanguageCondition(
+                                                        ruleIdx,
+                                                        conditionIdx,
+                                                        "additionalLanguagePercentage",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                className={formStyles.input}
+                                                disabled={isLoading}
+                                            />
+                                        </>
+                                    ) : (
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            max="100"
+                                            placeholder={
+                                                condition.role === "both"
+                                                    ? "Home AND additional minimum %"
+                                                    : "Minimum %"
+                                            }
+                                            value={condition.percentage ?? ""}
+                                            onChange={(e) =>
+                                                updateLanguageCondition(
+                                                    ruleIdx,
+                                                    conditionIdx,
+                                                    "percentage",
+                                                    e.target.value,
+                                                )
+                                            }
+                                            className={formStyles.input}
+                                            disabled={isLoading}
+                                        />
+                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            removeLanguageCondition(
+                                                ruleIdx,
+                                                conditionIdx,
+                                            )
+                                        }
+                                        className={formStyles.removeBtn}
+                                        disabled={isLoading}
+                                    >
+                                        <FiX />
+                                    </button>
+                                </div>
+                            ))}
+                            <div
+                                style={{
+                                    display: "flex",
+                                    gap: "0.75rem",
+                                    marginTop: "0.75rem",
+                                }}
+                            >
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        addLanguageCondition(ruleIdx)
+                                    }
+                                    className={formStyles.addBtn}
+                                    disabled={isLoading}
+                                >
+                                    <FiPlus /> Add condition
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => removeLanguageRule(ruleIdx)}
+                                    className={formStyles.removeBtn}
+                                    disabled={isLoading}
+                                >
+                                    <FiX /> Remove rule
+                                </button>
+                            </div>
+                        </div>
+                    ))}
+                    <button
+                        type="button"
+                        onClick={addLanguageRule}
+                        className={formStyles.addBtn}
+                        disabled={isLoading}
+                    >
+                        <FiPlus /> Add language rule
+                    </button>
                 </div>
 
                 {/* Subject Requirements (AND logic) */}

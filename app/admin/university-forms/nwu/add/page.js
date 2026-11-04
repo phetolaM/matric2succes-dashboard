@@ -198,7 +198,14 @@ export default function AddCourseDUTPage() {
                 {
                     operator: "either",
                     conditions: [
-                        { subjectId: "", role: "either", percentage: "" },
+                        {
+                            subjectId: "",
+                            role: "either",
+                            subjectOnly: false,
+                            percentage: "",
+                            homeLanguagePercentage: "",
+                            additionalLanguagePercentage: "",
+                        },
                     ],
                 },
             ],
@@ -259,7 +266,10 @@ export default function AddCourseDUTPage() {
                                   {
                                       subjectId: "",
                                       role: "either",
+                                      subjectOnly: false,
                                       percentage: "",
+                                      homeLanguagePercentage: "",
+                                      additionalLanguagePercentage: "",
                                   },
                               ],
                           }
@@ -301,6 +311,8 @@ export default function AddCourseDUTPage() {
                 ...prev.languageRequirements,
                 {
                     subjectId: "",
+                    homeLanguageSubjects: [],
+                    additionalLanguageSubjects: [],
                     homeLanguagePercentage: "",
                     additionalLanguagePercentage: "",
                 },
@@ -314,6 +326,26 @@ export default function AddCourseDUTPage() {
             languageRequirements: prev.languageRequirements.map((item, i) =>
                 i === index ? { ...item, [key]: value } : item,
             ),
+        }));
+    };
+
+    const toggleLanguageRequirementSubject = (index, role, subjectId) => {
+        setFormData((prev) => ({
+            ...prev,
+            languageRequirements: prev.languageRequirements.map((item, i) => {
+                if (i !== index) return item;
+                const key =
+                    role === "home"
+                        ? "homeLanguageSubjects"
+                        : "additionalLanguageSubjects";
+                const subjects = item[key] || [];
+                return {
+                    ...item,
+                    [key]: subjects.includes(subjectId)
+                        ? subjects.filter((id) => id !== subjectId)
+                        : [...subjects, subjectId],
+                };
+            }),
         }));
     };
 
@@ -501,9 +533,17 @@ export default function AddCourseDUTPage() {
                 languageRequirementOperator:
                     formData.languageRequirementOperator,
                 languageRequirements: formData.languageRequirements
-                    .filter((lr) => lr.subjectId)
+                    .filter(
+                        (lr) =>
+                            lr.subjectId ||
+                            lr.homeLanguageSubjects?.length ||
+                            lr.additionalLanguageSubjects?.length,
+                    )
                     .map((lr) => ({
-                        subjectId: lr.subjectId,
+                        subjectId: lr.subjectId || undefined,
+                        homeLanguageSubjects: lr.homeLanguageSubjects || [],
+                        additionalLanguageSubjects:
+                            lr.additionalLanguageSubjects || [],
                         homeLanguagePercentage: lr.homeLanguagePercentage
                             ? Number(lr.homeLanguagePercentage)
                             : undefined,
@@ -519,12 +559,30 @@ export default function AddCourseDUTPage() {
                             .filter(
                                 (condition) =>
                                     condition.subjectId &&
-                                    condition.percentage !== "",
+                                    (condition.subjectOnly ||
+                                        (condition.role === "either"
+                                            ? condition.homeLanguagePercentage !== "" &&
+                                              condition.homeLanguagePercentage != null &&
+                                              condition.additionalLanguagePercentage !== "" &&
+                                              condition.additionalLanguagePercentage != null
+                                            : condition.percentage !== "")),
                             )
                             .map((condition) => ({
                                 subjectId: condition.subjectId,
                                 role: condition.role,
-                                percentage: normInt(condition.percentage),
+                                subjectOnly: Boolean(condition.subjectOnly),
+                                ...(condition.role === "either"
+                                    ? {
+                                          homeLanguagePercentage: normInt(
+                                              condition.homeLanguagePercentage,
+                                          ),
+                                          additionalLanguagePercentage: normInt(
+                                              condition.additionalLanguagePercentage,
+                                          ),
+                                      }
+                                    : {
+                                          percentage: normInt(condition.percentage),
+                                      }),
                             })),
                     }))
                     .filter((rule) => rule.conditions.length > 0),
@@ -971,15 +1029,10 @@ export default function AddCourseDUTPage() {
                     <h2 className={formStyles.sectionTitle}>
                         Language Requirements
                     </h2>
-                    <p
-                        style={{
-                            fontSize: "0.9em",
-                            color: "#666",
-                            marginBottom: "1rem",
-                        }}
-                    >
-                        Add languages with different percentage requirements for
-                        Home Language vs Additional Language
+                    <p style={{ color: "#666", marginBottom: "1rem" }}>
+                        Select the accepted Home Language and Additional/FAL
+                        subjects. Percentages are not required for this type of
+                        requirement.
                     </p>
                     <div className={formStyles.arrayField}>
                         {formData.languageRequirements.map((req, idx) => (
@@ -993,78 +1046,81 @@ export default function AddCourseDUTPage() {
                                     backgroundColor: "#f9fafb",
                                 }}
                             >
-                                <div className={formStyles.fieldGroup}>
-                                    <label className={formStyles.label}>
-                                        Language
-                                    </label>
-                                    <select
-                                        value={req.subjectId}
-                                        onChange={(e) =>
-                                            updateLanguageRequirement(
-                                                idx,
-                                                "subjectId",
-                                                e.target.value,
-                                            )
-                                        }
-                                        className={formStyles.input}
-                                    >
-                                        <option value="">
-                                            -- select language --
-                                        </option>
-                                        {getAvailableLanguageSubjects(idx).map(
-                                            (s) => (
-                                                <option
-                                                    key={s._id}
-                                                    value={s._id}
+                                {[
+                                    ["home", "Home Language subjects"],
+                                    [
+                                        "additional",
+                                        "Additional/FAL Language subjects",
+                                    ],
+                                ].map(([role, label]) => {
+                                    const key =
+                                        role === "home"
+                                            ? "homeLanguageSubjects"
+                                            : "additionalLanguageSubjects";
+                                    return (
+                                        <div
+                                            key={role}
+                                            className={formStyles.fieldGroup}
+                                        >
+                                            <label className={formStyles.label}>
+                                                {label}
+                                            </label>
+                                            <div
+                                                className={
+                                                    formStyles.languageOptions
+                                                }
+                                            >
+                                                <label
+                                                    className={
+                                                        formStyles.languageOption
+                                                    }
                                                 >
-                                                    {s.name}
-                                                </option>
-                                            ),
-                                        )}
-                                    </select>
-                                </div>
-
-                                <div className={formStyles.fieldGroup}>
-                                    <label className={formStyles.label}>
-                                        Home Language %
-                                    </label>
-                                    <input
-                                        type="number"
-                                        placeholder="Optional"
-                                        value={req.homeLanguagePercentage}
-                                        onChange={(e) =>
-                                            updateLanguageRequirement(
-                                                idx,
-                                                "homeLanguagePercentage",
-                                                e.target.value,
-                                            )
-                                        }
-                                        className={formStyles.input}
-                                        min="0"
-                                        max="100"
-                                    />
-                                </div>
-
-                                <div className={formStyles.fieldGroup}>
-                                    <label className={formStyles.label}>
-                                        Additional Language %
-                                    </label>
-                                    <input
-                                        type="number"
-                                        placeholder="Optional"
-                                        value={req.additionalLanguagePercentage}
-                                        onChange={(e) =>
-                                            updateLanguageRequirement(
-                                                idx,
-                                                "additionalLanguagePercentage",
-                                                e.target.value,
-                                            )
-                                        }
-                                        className={formStyles.input}
-                                        min="0"
-                                        max="100"
-                                    />
-                                </div>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={Boolean(
+                                                            req[key]?.includes(
+                                                                "all",
+                                                            ),
+                                                        )}
+                                                        onChange={() =>
+                                                            toggleLanguageRequirementSubject(
+                                                                idx,
+                                                                role,
+                                                                "all",
+                                                            )
+                                                        }
+                                                    />
+                                                    Any language
+                                                </label>
+                                                {languageSubjects.map((subject) => (
+                                                    <label
+                                                        key={subject._id}
+                                                        className={
+                                                            formStyles.languageOption
+                                                        }
+                                                    >
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={Boolean(
+                                                                req[key]?.includes(
+                                                                    subject._id,
+                                                                ),
+                                                            )}
+                                                            onChange={() =>
+                                                                toggleLanguageRequirementSubject(
+                                                                    idx,
+                                                                    role,
+                                                                    subject._id,
+                                                                )
+                                                            }
+                                                        />
+                                                        {subject.name}
+                                                    </label>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
 
                                 <button
                                     type="button"
@@ -1149,6 +1205,7 @@ export default function AddCourseDUTPage() {
                                         <option value="">
                                             -- select language --
                                         </option>
+                                        <option value="all">Any language</option>
                                         {getAvailableLanguageSubjectsForRule(
                                             ruleIdx,
                                             conditionIdx,
@@ -1183,24 +1240,79 @@ export default function AddCourseDUTPage() {
                                         <option value="additional">
                                             Additional language
                                         </option>
+                                        <option value="both">
+                                            Home AND additional
+                                        </option>
                                     </select>
-                                    <input
-                                        type="number"
-                                        min="0"
-                                        max="100"
-                                        placeholder="Minimum %"
-                                        value={condition.percentage}
-                                        onChange={(e) =>
-                                            updateLanguageCondition(
-                                                ruleIdx,
-                                                conditionIdx,
-                                                "percentage",
-                                                e.target.value,
-                                            )
-                                        }
-                                        className={formStyles.input}
-                                        disabled={isLoading}
-                                    />
+                                    {condition.role === "either" ? (
+                                        <>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                max="100"
+                                                placeholder="Home language minimum %"
+                                                value={
+                                                    condition.homeLanguagePercentage ??
+                                                    ""
+                                                }
+                                                onChange={(e) =>
+                                                    updateLanguageCondition(
+                                                        ruleIdx,
+                                                        conditionIdx,
+                                                        "homeLanguagePercentage",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                className={formStyles.input}
+                                                disabled={isLoading}
+                                                required
+                                            />
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                max="100"
+                                                placeholder="Additional language minimum %"
+                                                value={
+                                                    condition.additionalLanguagePercentage ??
+                                                    ""
+                                                }
+                                                onChange={(e) =>
+                                                    updateLanguageCondition(
+                                                        ruleIdx,
+                                                        conditionIdx,
+                                                        "additionalLanguagePercentage",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                className={formStyles.input}
+                                                disabled={isLoading}
+                                                required
+                                            />
+                                        </>
+                                    ) : (
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            max="100"
+                                            placeholder={
+                                                condition.role === "both"
+                                                    ? "Home AND additional minimum %"
+                                                    : "Minimum %"
+                                            }
+                                            value={condition.percentage ?? ""}
+                                            onChange={(e) =>
+                                                updateLanguageCondition(
+                                                    ruleIdx,
+                                                    conditionIdx,
+                                                    "percentage",
+                                                    e.target.value,
+                                                )
+                                            }
+                                            className={formStyles.input}
+                                            disabled={isLoading}
+                                            required
+                                        />
+                                    )}
                                     <button
                                         type="button"
                                         onClick={() =>

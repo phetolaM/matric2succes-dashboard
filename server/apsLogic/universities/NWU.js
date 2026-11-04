@@ -176,13 +176,148 @@ export function getQualifiedCourses({
                 }
             }
 
+            const homeLanguageSubject = userSubjectsMap.get(
+                "home language subject",
+            );
+            const additionalLanguageSubject = userSubjectsMap.get(
+                "additional language subject",
+            );
+            const meetsLanguageRequirements = (
+                course.languageRequirements || []
+            ).every((requirement) => {
+                const matchesSubjectList = (subjectName, subjectIds) =>
+                    subjectIds?.length
+                        ? subjectIds.some(
+                              (subjectId) =>
+                                  subjectId === "all" ||
+                                  idToName.get(subjectId)?.toLowerCase() ===
+                                      subjectName,
+                          )
+                        : true;
+
+                const homeMatches = matchesSubjectList(
+                    homeLanguageSubject,
+                    requirement.homeLanguageSubjects,
+                );
+                const additionalMatches = matchesSubjectList(
+                    additionalLanguageSubject,
+                    requirement.additionalLanguageSubjects,
+                );
+
+                if (
+                    requirement.homeLanguageSubjects?.length ||
+                    requirement.additionalLanguageSubjects?.length
+                ) {
+                    return homeMatches && additionalMatches;
+                }
+
+                if (!requirement.subjectId) return true;
+                const subjectName =
+                    requirement.subjectId === "all"
+                        ? null
+                        : idToName.get(requirement.subjectId)?.toLowerCase();
+                const matchesLegacySubject = (actualSubject, percent, minimum) =>
+                    (requirement.subjectId === "all" ||
+                        actualSubject === subjectName) &&
+                    (minimum == null || percent >= Number(minimum));
+
+                return (
+                    matchesLegacySubject(
+                        homeLanguageSubject,
+                        userSubjectsMap.get("home language") || 0,
+                        requirement.homeLanguagePercentage,
+                    ) &&
+                    matchesLegacySubject(
+                        additionalLanguageSubject,
+                        userSubjectsMap.get("additional language") || 0,
+                        requirement.additionalLanguagePercentage,
+                    )
+                );
+            });
+            const meetsLanguageRules = (course.languageRequirementRules || []).every(
+                (rule) => {
+                    const meetsCondition = (condition) => {
+                        const requiredSubject =
+                            condition.subjectId === "all"
+                                ? null
+                                : idToName
+                                      .get(condition.subjectId)
+                                      ?.toLowerCase();
+                        const matchesSubject = (actualSubject) =>
+                            condition.subjectId === "all" ||
+                            (requiredSubject &&
+                                actualSubject === requiredSubject);
+                        const meetsLanguage = (
+                            actualSubject,
+                            actualPercent,
+                            requiredPercent,
+                        ) =>
+                            matchesSubject(actualSubject) &&
+                            (condition.subjectOnly ||
+                                actualPercent >= Number(requiredPercent));
+
+                        if (condition.role === "home") {
+                            return meetsLanguage(
+                                homeLanguageSubject,
+                                userSubjectsMap.get("home language") || 0,
+                                condition.percentage,
+                            );
+                        }
+                        if (condition.role === "additional") {
+                            return meetsLanguage(
+                                additionalLanguageSubject,
+                                userSubjectsMap.get("additional language") || 0,
+                                condition.percentage,
+                            );
+                        }
+                        if (condition.role === "both") {
+                            return (
+                                meetsLanguage(
+                                    homeLanguageSubject,
+                                    userSubjectsMap.get("home language") || 0,
+                                    condition.percentage,
+                                ) &&
+                                meetsLanguage(
+                                    additionalLanguageSubject,
+                                    userSubjectsMap.get("additional language") ||
+                                        0,
+                                    condition.percentage,
+                                )
+                            );
+                        }
+
+                        return (
+                            meetsLanguage(
+                                homeLanguageSubject,
+                                userSubjectsMap.get("home language") || 0,
+                                condition.homeLanguagePercentage ??
+                                    condition.percentage,
+                            ) ||
+                            meetsLanguage(
+                                additionalLanguageSubject,
+                                userSubjectsMap.get("additional language") ||
+                                    0,
+                                condition.additionalLanguagePercentage ??
+                                    condition.percentage,
+                            )
+                        );
+                    };
+
+                    return rule.operator === "both"
+                        ? (rule.conditions || []).every(meetsCondition)
+                        : (rule.conditions || []).some(meetsCondition);
+                },
+            );
+
             const finalDecision =
                 aps >= requiredAPS &&
                 meetsMath &&
                 meetsOther &&
                 meetsGroups &&
                 meetsHomeLanguage &&
-                meetsAdditionalLanguage;
+                meetsAdditionalLanguage &&
+                meetsLanguageRequirements &&
+                meetsLanguageRules;
 
             // console.log(">>> Final Decision:", finalDecision ? "QUALIFIES ✅" : "Does NOT Qualify ❌");
 
