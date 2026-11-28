@@ -47,7 +47,7 @@ const languageOperatorOptions = ["both", "either"];
 
 const emptyGroupItem = () => ({ subjectId: "", percentage: "" });
 
-export default function AddCourseDUTPage() {
+export default function AddCourseNWUPage() {
     const router = useRouter();
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState("");

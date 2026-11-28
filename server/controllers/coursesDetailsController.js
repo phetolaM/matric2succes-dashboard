@@ -218,6 +218,43 @@ export const updateCourse = async (req, res) => {
         await course.validate();
         const updatedCourse = await course.save();
 
+        // =========================================================
+        // RUN ONCE MIGRATION: Remove legacy fields from ALL wsu docs
+        // =========================================================
+        // if (collectionName === "wsu") {
+        //     await Model.updateMany(
+        //         {}, // All documents in the collection
+        //         {
+        //             $unset: {
+        //                 departmentCode: "",
+        //                 facultyCode: "",
+        //                 ujSpecialField: "",
+        //             }
+        //         }
+        //     );
+        // }
+        //  if (collectionName === "wsu") {
+        //     const facultyUpdates = [
+        //         { old: "Faculty of Economic and Financial Sciences", new: "FACULTY OF ECONOMIC & FINANCIAL SCIENCES" },
+        //         { old: "Faculty of Commerce, Administration and Law", new: "FACULTY OF MANAGEMENT & PUBLIC ADMINISTRATION SCIENCES" },
+        //         { old: "Faculty of Education", new: "FACULTY OF EDUCATION" },
+        //         { old: "Faculty of Health Sciences", new: "FACULTY OF MEDICINE & HEALTH SCIENCES" },
+        //         { old: "Faculty of Humanities, Social Sciences and Law", new: "FACULTY OF LAW, HUMANITIES & SOCIAL SCIENCES" },
+        //         { old: "Faculty of Natural Sciences", new: "FACULTY OF NATURAL SCIENCES" },
+        //         { old: "Faculty of Science, Engineering and Technology", new: "FACULTY OF ENGINEERING, BUILT ENVIRONMENT & INFORMATION TECHNOLOGY" }
+        //     ];
+
+        //     for (const update of facultyUpdates) {
+        //         // Only update courses that exactly match the old incorrect string
+        //         await Model.updateMany(
+        //             { faculty: update.old }, 
+        //             { $set: { faculty: update.new } }
+        //         );
+        //     }
+        //     console.log("✅ Faculty migration completed for WSU.");
+        // }
+        // =========================================================
+
         res.status(200).json(updatedCourse);
     } catch (err) {
         console.error("Error in updateCourse:", err);

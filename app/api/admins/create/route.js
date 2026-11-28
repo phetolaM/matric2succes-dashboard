@@ -7,11 +7,11 @@ import bcrypt from "bcryptjs";
 export async function POST(request) {
     try {
         const body = await request.json();
-        const { email, password, role } = body || {};
+        const { adminName, email, password, role } = body || {};
 
-        if (!email || !password) {
+        if (!email || !password || !adminName) {
             return NextResponse.json(
-                { error: "Email and password required" },
+                { error: "Name, email and password required" },
                 { status: 400 },
             );
         }
@@ -32,6 +32,7 @@ export async function POST(request) {
         const hashedPassword = await bcrypt.hash(password, 10);
 
         const newAdmin = new AdminCredential({
+            adminName: adminName.trim(),
             email: email.trim().toLowerCase(),
             password: hashedPassword,
             role: role || "admin",
@@ -41,7 +42,12 @@ export async function POST(request) {
         console.log("New admin created:", email);
 
         return NextResponse.json(
-            { _id: newAdmin._id, email: newAdmin.email, role: newAdmin.role },
+            {
+                adminName: newAdmin.adminName,
+                _id: newAdmin._id,
+                email: newAdmin.email,
+                role: newAdmin.role
+            },
             { status: 201 },
         );
     } catch (err) {

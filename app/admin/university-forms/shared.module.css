@@ -54,7 +54,7 @@
 
 /* Header Section */
 .header {
-    max-width: 920px;
+    /* max-width: 920px; */
     margin: 0 auto 3rem;
     position: relative;
     z-index: 1;

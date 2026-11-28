@@ -28,7 +28,6 @@ export const universitySchemas = {
     wsu: WSUCourseSchema,
     tut: TUTCourseSchema,
     smu: SMUCourseSchema,
-    // cput: CPUTCourseSchema,
     mut: MUTCourseSchema,
     nmu: NMUCourseSchema,
     unisa: UNISACourseSchema,

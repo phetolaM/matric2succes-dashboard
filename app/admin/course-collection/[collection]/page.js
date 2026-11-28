@@ -12,6 +12,7 @@ import {
     FiPlus,
     FiRefreshCw,
     FiSearch,
+    FiX,
 } from "react-icons/fi";
 import styles from "./page.module.css";
 
@@ -28,11 +29,10 @@ const UNIVERSITIES_WITH_FORMS = [
     "tut",
     "ukzn",
     "unizulu",
-
-    // new forms without AI
     "cput",
     "dut",
     "nwu",
+    "ru",
 ];
 
 const getUniversityDisplayName = (collectionName) => {
@@ -74,6 +74,33 @@ const getCampusName = (campus) => {
     return campus.name || campus.campusName || campus.title || "";
 };
 
+const SORT_OPTIONS = [
+    { value: "az", label: "Name A → Z" },
+    { value: "za", label: "Name Z → A" },
+    { value: "newest", label: "Newest first" },
+    { value: "oldest", label: "Oldest first" },
+];
+
+const FACULTY_FILTER_OPTIONS = [
+    { value: "all", label: "All courses" },
+    { value: "with", label: "With faculty" },
+    { value: "without", label: "Without faculty" },
+];
+
+// Timestamp used for "newest/oldest". Prefer createdAt, fall back to ObjectId time.
+const getCourseTimestamp = (course) => {
+    if (course?.createdAt) {
+        const t = new Date(course.createdAt).getTime();
+        if (!Number.isNaN(t)) return t;
+    }
+    if (course?._id && typeof course._id === "string" && course._id.length === 24) {
+        // MongoDB ObjectId embeds the creation time in the first 4 bytes
+        const seconds = parseInt(course._id.slice(0, 8), 16);
+        if (!Number.isNaN(seconds)) return seconds * 1000;
+    }
+    return 0;
+};
+
 export default function CourseCollectionDetailPage() {
     const router = useRouter();
     const params = useParams();
@@ -82,6 +109,9 @@ export default function CourseCollectionDetailPage() {
     const [courses, setCourses] = useState([]);
     const [filteredCourses, setFilteredCourses] = useState([]);
     const [searchTerm, setSearchTerm] = useState("");
+    const [sortBy, setSortBy] = useState("az");
+    // const [sortBy, setSortBy] = useState("oldest");
+    const [facultyFilter, setFacultyFilter] = useState("all");
     const [isLoading, setIsLoading] = useState(true);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [error, setError] = useState("");
@@ -94,6 +124,8 @@ export default function CourseCollectionDetailPage() {
         [collection],
     );
 
+    const filtersActive = sortBy !== "az" || facultyFilter !== "all";
+
     useEffect(() => {
         if (collection) {
             fetchCourses();
@@ -103,7 +135,8 @@ export default function CourseCollectionDetailPage() {
 
     useEffect(() => {
         const term = searchTerm.trim().toLowerCase();
-        const filtered = courses.filter((course) => {
+
+        let result = courses.filter((course) => {
             const name = course.courseName?.toLowerCase() || "";
             const code = course.courseCode?.toLowerCase() || "";
             const major = Array.isArray(course.majoring)
@@ -115,8 +148,48 @@ export default function CourseCollectionDetailPage() {
                 major.includes(term)
             );
         });
-        setFilteredCourses(filtered);
-    }, [searchTerm, courses]);
+
+        // Faculty filter
+        if (facultyFilter === "with") {
+            result = result.filter(
+                (c) => c.faculty && String(c.faculty).trim() !== "",
+            );
+        } else if (facultyFilter === "without") {
+            result = result.filter(
+                (c) => !c.faculty || String(c.faculty).trim() === "",
+            );
+        }
+
+        // Sort
+        const sorted = [...result];
+        switch (sortBy) {
+             case "za":
+                sorted.sort((a, b) =>
+                    (b.courseName || "").localeCompare(a.courseName || ""),
+                );
+                break;
+            case "newest":
+                sorted.sort(
+                    (a, b) => getCourseTimestamp(b) - getCourseTimestamp(a),
+                );
+                break;
+            case "oldest":
+                sorted.sort(
+                    (a, b) => getCourseTimestamp(a) - getCourseTimestamp(b),
+                );
+                break;
+            case "az":
+                sorted.sort((a, b) =>
+                    (a.courseName || "").localeCompare(b.courseName || ""),
+                );
+                break;
+           
+            default:
+                break;
+        }
+
+        setFilteredCourses(sorted);
+    }, [searchTerm, courses, sortBy, facultyFilter]);
 
     const fetchCourses = async () => {
         try {
@@ -142,7 +215,14 @@ export default function CourseCollectionDetailPage() {
 
     const handleRetry = () => {
         setSearchTerm("");
+        setSortBy("az");
+        setFacultyFilter("all");
         fetchCourses();
+    };
+
+    const handleClearFilters = () => {
+        setSortBy("az");
+        setFacultyFilter("all");
     };
 
     const handleAddCourse = () => {
@@ -158,9 +238,7 @@ export default function CourseCollectionDetailPage() {
             setShowNoFormAlert(true);
             return;
         }
-        router.push(
-            `/admin/university-forms/${collection}/edit?id=${courseId}`,
-        );
+        router.push(`/admin/university-forms/${collection}/edit?id=${courseId}`);
     };
 
     const renderGrid = () => {
@@ -177,7 +255,7 @@ export default function CourseCollectionDetailPage() {
         if (filteredCourses.length === 0) {
             return (
                 <div className={styles.emptyState}>
-                    <p>No courses match your search.</p>
+                    <p>No courses match your search or filters.</p>
                 </div>
             );
         }
@@ -186,9 +264,7 @@ export default function CourseCollectionDetailPage() {
             <div className={styles.grid}>
                 {filteredCourses.map((course) => (
                     <article
-                        key={
-                            course._id || course.courseCode || course.courseName
-                        }
+                        key={course._id || course.courseCode || course.courseName}
                         className={styles.card}
                         onClick={() => handleEditCourse(course._id)}
                         style={{ cursor: "pointer" }}
@@ -217,11 +293,6 @@ export default function CourseCollectionDetailPage() {
                         </div>
 
                         <div className={styles.metaRow}>
-                            {/* {course.courseCode && (
-                                <span className={styles.chip}>
-                                    Code: {course.courseCode}
-                                </span>
-                            )} */}
                             {course.duration && (
                                 <span className={styles.chip}>
                                     Duration: {course.duration}
@@ -241,9 +312,7 @@ export default function CourseCollectionDetailPage() {
                             <div className={styles.apsRow}>
                                 <span className={styles.apsBadge}>APS</span>
                                 {course.apsRequirement && (
-                                    <span>
-                                        Overall: {course.apsRequirement}
-                                    </span>
+                                    <span>Overall: {course.apsRequirement}</span>
                                 )}
                                 {course.apsRequirementMathematics && (
                                     <span>
@@ -404,6 +473,60 @@ export default function CourseCollectionDetailPage() {
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                     />
+                </div>
+
+                <div className={styles.filterBar}>
+                    <div className={styles.filterGroup}>
+                        <label
+                            className={styles.filterLabel}
+                            htmlFor="sortFilter"
+                        >
+                            Sort
+                        </label>
+                        <select
+                            id="sortFilter"
+                            className={styles.filterSelect}
+                            value={sortBy}
+                            onChange={(e) => setSortBy(e.target.value)}
+                        >
+                            {SORT_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                    {opt.label}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div className={styles.filterGroup}>
+                        <label
+                            className={styles.filterLabel}
+                            htmlFor="facultyFilter"
+                        >
+                            Faculty
+                        </label>
+                        <select
+                            id="facultyFilter"
+                            className={styles.filterSelect}
+                            value={facultyFilter}
+                            onChange={(e) => setFacultyFilter(e.target.value)}
+                        >
+                            {FACULTY_FILTER_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                    {opt.label}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    {filtersActive && (
+                        <button
+                            type="button"
+                            className={styles.clearFilterBtn}
+                            onClick={handleClearFilters}
+                        >
+                            <FiX /> Clear
+                        </button>
+                    )}
                 </div>
 
                 {renderGrid()}

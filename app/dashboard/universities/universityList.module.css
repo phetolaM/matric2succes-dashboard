@@ -1,0 +1,613 @@
+/* ------------------------------------------------------------------
+   Universities list page (admin dashboard, desktop only)
+   Matches universityForm.module.css: neutral surfaces, one green accent.
+------------------------------------------------------------------- */
+
+.page {
+    --ink: #111827;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --line-strong: #d1d5db;
+    --bg: #f3f5f4;
+    --surface: #ffffff;
+    --soft: #f8faf9;
+    --accent: #00563b;
+    --accent-dark: #004430;
+    --accent-soft: #e9f3ef;
+    --accent-ring: rgba(0, 86, 59, 0.15);
+    --danger: #b42318;
+    --danger-soft: #fef3f2;
+    min-height: 100vh;
+    padding: 32px 40px 56px;
+    color: var(--ink);
+    background: var(--bg);
+}
+
+/* ---------- Header ---------- */
+
+.header {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 28px;
+}
+
+.backButton {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 42px;
+    padding: 0 16px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    cursor: pointer;
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease;
+}
+
+.backButton:hover {
+    background: var(--soft);
+    border-color: #b8bec6;
+}
+
+.headerTitle {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+}
+
+.titleIcon {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    font-size: 22px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-radius: 12px;
+}
+
+.headerTitle h2 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.headerTitle p {
+    margin: 3px 0 0;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.headerActions {
+    display: flex;
+    gap: 12px;
+}
+
+.refreshButton,
+.addButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 42px;
+    padding: 0 18px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    border-radius: 10px;
+    cursor: pointer;
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease;
+}
+
+.refreshButton {
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+}
+
+.refreshButton:hover:not(:disabled) {
+    background: var(--soft);
+    border-color: #b8bec6;
+}
+
+.refreshButton:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.addButton {
+    color: #ffffff;
+    background: var(--accent);
+    border: 1px solid var(--accent);
+}
+
+.addButton:hover {
+    background: var(--accent-dark);
+}
+
+.spin {
+    animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* ---------- Error banner ---------- */
+
+.errorBanner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    padding: 12px 16px;
+    font-size: 14px;
+    color: #7a271a;
+    background: var(--danger-soft);
+    border: 1px solid #f5c6c0;
+    border-radius: 10px;
+}
+
+.errorBanner svg {
+    flex-shrink: 0;
+    font-size: 18px;
+    color: var(--danger);
+}
+
+.errorBanner span {
+    flex: 1;
+}
+
+.errorBanner button {
+    height: 34px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--danger);
+    background: var(--surface);
+    border: 1px solid #f5c6c0;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.errorBanner button:hover {
+    background: #fff;
+    border-color: var(--danger);
+}
+
+/* ---------- Stat cards ---------- */
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    max-width: 900px;
+    margin-bottom: 28px;
+}
+
+.statCard {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 18px 20px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+
+.statIcon {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    font-size: 20px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-radius: 11px;
+}
+
+.statIconMuted {
+    color: var(--muted);
+    background: #f1f3f4;
+}
+
+.statCard strong {
+    display: block;
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.statCard span {
+    font-size: 13px;
+    color: var(--muted);
+}
+
+/* ---------- Toolbar ---------- */
+
+.toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 22px;
+}
+
+.searchBox {
+    position: relative;
+    width: 420px;
+    max-width: 100%;
+}
+
+.searchIcon {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    font-size: 17px;
+    color: #9ca3af;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.searchBox input {
+    width: 100%;
+    height: 46px;
+    padding: 0 14px 0 42px;
+    font: inherit;
+    font-size: 14.5px;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    outline: none;
+    transition:
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+.searchBox input::placeholder {
+    color: #9ca3af;
+}
+
+.searchBox input:hover {
+    border-color: #b8bec6;
+}
+
+.searchBox input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.resultCount {
+    font-size: 14px;
+    color: var(--muted);
+}
+
+/* ---------- Grid and cards ---------- */
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 24px;
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+    transition:
+        transform 0.2s ease,
+        box-shadow 0.2s ease,
+        border-color 0.2s ease;
+}
+
+.card:hover {
+    border-color: #cfd6d2;
+    box-shadow: 0 10px 28px rgba(16, 24, 40, 0.1);
+    transform: translateY(-3px);
+}
+
+.imageWrap {
+    position: relative;
+    height: 180px;
+    overflow: hidden;
+    background: var(--accent-soft);
+}
+
+.imageWrap img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.35s ease;
+}
+
+.card:hover .imageWrap img {
+    transform: scale(1.04);
+}
+
+.imagePlaceholder {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    font-size: 40px;
+    color: #9bbfb0;
+}
+
+.statusPill {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.95);
+    border-radius: 999px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+
+.statusDot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.pillOpen {
+    color: #166534;
+}
+
+.pillOpen .statusDot {
+    background: #22a05a;
+}
+
+.pillClosed {
+    color: #6b7280;
+}
+
+.pillClosed .statusDot {
+    background: #9ca3af;
+}
+
+.body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 10px;
+    padding: 18px 20px 6px;
+}
+
+.body h3 {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.35;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+.subtitle {
+    margin: -4px 0 0;
+    font-size: 13.5px;
+    color: var(--muted);
+}
+
+.address {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: #4b5563;
+}
+
+.address svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: var(--accent);
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 2px;
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 11px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #374151;
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+}
+
+.chip svg {
+    color: var(--accent);
+}
+
+.footer {
+    display: flex;
+    gap: 10px;
+    margin-top: auto;
+    padding: 16px 20px 20px;
+}
+
+.editButton {
+    display: inline-flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 42px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent);
+    text-decoration: none;
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    transition: background 0.15s ease;
+}
+
+.editButton:hover {
+    background: var(--accent-soft);
+}
+
+.deleteButton {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 42px;
+    font-size: 17px;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    cursor: pointer;
+    transition:
+        color 0.15s ease,
+        background 0.15s ease,
+        border-color 0.15s ease;
+}
+
+.deleteButton:hover:not(:disabled) {
+    color: var(--danger);
+    background: var(--danger-soft);
+    border-color: #f5c6c0;
+}
+
+.deleteButton:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.backButton:focus-visible,
+.refreshButton:focus-visible,
+.addButton:focus-visible,
+.editButton:focus-visible,
+.deleteButton:focus-visible,
+.primaryButton:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* ---------- Empty and loading states ---------- */
+
+.emptyState {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 64px 24px;
+    text-align: center;
+    background: var(--surface);
+    border: 1.5px dashed var(--line-strong);
+    border-radius: 16px;
+}
+
+.emptyIcon {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    margin-bottom: 8px;
+    font-size: 28px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-radius: 16px;
+}
+
+.emptyState h3 {
+    margin: 0;
+    font-size: 20px;
+}
+
+.emptyState p {
+    margin: 0 0 12px;
+    font-size: 14.5px;
+    color: var(--muted);
+}
+
+.primaryButton {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 20px;
+    font-size: 14.5px;
+    font-weight: 600;
+    color: #ffffff;
+    text-decoration: none;
+    background: var(--accent);
+    border-radius: 10px;
+    transition: background 0.15s ease;
+}
+
+.primaryButton:hover {
+    background: var(--accent-dark);
+}
+
+.loadingState {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    min-height: 60vh;
+    color: var(--muted);
+}
+
+.spinner {
+    width: 40px;
+    height: 40px;
+    border: 4px solid var(--line);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .spin,
+    .spinner {
+        animation: none;
+    }
+
+    .card,
+    .imageWrap img {
+        transition: none;
+    }
+}

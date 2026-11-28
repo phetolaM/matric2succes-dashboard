@@ -1,185 +1,125 @@
 import mongoose from "mongoose";
 
-// UJ (University of Johannesburg) Course Schema
 const WSUCourseSchema = new mongoose.Schema(
     {
-        // Basic Course Information
-        courseName: {
-            type: String,
-            required: true,
-            trim: true,
-        },
-        courseCode: {
-            type: String,
-            required: true,
-            trim: true,
-        },
-        majoring: {
-            type: String,
-            trim: true,
-        },
-        duration: {
-            type: String,
-            trim: true,
-        },
+        courseName: { type: String, required: true, trim: true },
+        courseCode: { type: String, required: true, trim: true },
+        majoring: { type: String, trim: true },
+        duration: { type: String, trim: true },
         methodOfStudy: {
             type: String,
             enum: ["Full-time", "Part-time", "Distance", "Online", "Hybrid"],
         },
-        campuses: [
-            {
-                type: String,
-                trim: true,
-            },
-        ],
-        careerChoices: [
-            {
-                type: String,
-                trim: true,
-            },
-        ],
+        campuses: [{ type: String, trim: true }],
+        qualificationLevel: { type: String, trim: true },
+        faculty: { type: String, trim: true },
 
-        // APS Requirements
-        // At least one APS field should be provided (general or math-specific)
-        apsRequirement: {
-            type: Number,
-        },
-        apsRequirementMathematics: {
-            type: Number,
-        },
-        apsRequirementMathLit: {
-            type: Number,
-        },
-        apsRequirementTechnicalMath: {
-            type: Number,
-        },
+        careerChoices: [{ type: String, trim: true }],
+        notes: [{ type: String, trim: true }],
+
+        // Main stream APS
+        apsRequirement: { type: Number },
+        apsRequirementMathematics: { type: Number },
+        apsRequirementMathLit: { type: Number },
+        apsRequirementTechnicalMath: { type: Number },
 
         // Language Requirements
         homeLanguageRequirement: {
-            subjectId: {
-                type: String, // "all" or specific subject ID
-            },
-            percentage: {
-                type: Number,
-                min: 0,
-                max: 100,
-            },
+            subjectId: { type: String },
+            percentage: { type: Number, min: 0, max: 100 },
         },
         additionalLanguageRequirement: {
-            subjectId: {
-                type: String, // "all" or specific subject ID
-            },
-            percentage: {
-                type: Number,
-                min: 0,
-                max: 100,
-            },
+            subjectId: { type: String },
+            percentage: { type: Number, min: 0, max: 100 },
         },
+        // For the "Other language requirements" (e.g. any other African Language)
+        additionalLanguageRequirements: [
+            {
+                kind: {
+                    type: String,
+                    enum: ["english", "african", "specific", "any"],
+                },
+                subjectId: { type: String },
+                percentage: { type: Number, min: 0, max: 100 },
+            },
+        ],
 
-        // Subject Requirements (AND logic)
+        // Subject Requirements
         subjectRequirements: [
             {
-                subjectId: {
-                    type: String,
-                    required: true,
-                },
-                percentage: {
-                    type: Number,
-                    required: true,
-                    min: 0,
-                    max: 100,
+                subjectId: { type: String, required: true },
+                percentage: { type: Number, required: true, min: 0, max: 100 },
+            },
+        ],
+
+        // Subject Requirement Groups (OR logic)
+        subjectRequirementGroups: [
+            {
+                pick: { type: Number, default: 1 },
+                options: [
+                    {
+                        subjectId: { type: String, required: true },
+                        percentage: {
+                            type: Number,
+                            required: true,
+                            min: 0,
+                            max: 100,
+                        },
+                    },
+                ],
+                additionalSubjects: {
+                    count: { type: Number, min: 0 },
+                    totalPoints: { type: Number, min: 0 },
+                    minPercentage: { type: Number, min: 0, max: 100 },
+                    includeLO: { type: Boolean, default: false },
+                    languageRule: {
+                        type: String,
+                        enum: ["none", "max1", "any"],
+                        default: "max1",
+                    },
                 },
             },
         ],
 
-        // Subject Requirement Groups (OR logic within groups)
-        subjectRequirementGroups: [
-            [
-                {
-                    subjectId: {
-                        type: String,
-                        required: true,
-                    },
-                    percentage: {
-                        type: Number,
-                        required: true,
-                        min: 0,
-                        max: 100,
-                    },
+        // Standalone “any N additional subjects totalling X points”
+        additionalSubjectsRequirement: {
+            count: { type: Number, min: 0 },
+            totalPoints: { type: Number, min: 0 },
+            minPercentage: { type: Number, min: 0, max: 100 },
+            includeLO: { type: Boolean, default: false },
+            languageRule: {
+                type: String,
+                enum: ["none", "max1", "any"],
+                default: "none",
+            },
+            __removed: { type: Boolean }, // <--- Add this
+        },
+
+        // Streams configuration (APS and Requirements are stored in the top-level fields)
+        streams: {
+            main: {
+                active: { type: Boolean, default: true },
+            },
+            extended: {
+                active: { type: Boolean, default: false },
+                allowance: { type: Number, default: 1 },
+                levelsBelow: { type: Number, default: 1 },
+                allowanceSubjects: [{ type: String }],
+                aps: {
+                    general: { type: Number },
+                    mathematics: { type: Number },
+                    mathLit: { type: Number },
+                    technicalMath: { type: Number },
                 },
-            ],
-        ],
-
-        // WSU-Specific Fields
-        ujSpecialField: {
-            type: String,
-            trim: true,
-        },
-        facultyCode: {
-            type: String,
-            trim: true,
-        },
-        departmentCode: {
-            type: String,
-            trim: true,
-        },
-
-        // Extended Course Program (ECP) Field
-        // This flag indicates that the course has an Extended Programme variant
-        // The extended course is NOT saved in the database but generated dynamically
-        hasExtended: {
-            type: Boolean,
-            default: false,
-        },
-
-        // APS Requirement for Extended Program
-        // If specified, this APS will be used for the extended course variant
-        // If not specified, defaults to main APS - 1
-        apsRequirementExtended: {
-            type: Number,
-            min: 0,
-        },
-        // Extended APS requirements by math subject type
-        // These override apsRequirementExtended when the student has the specific math subject
-        apsRequirementExtendedMathematics: {
-            type: Number,
-            min: 0,
-        },
-        apsRequirementExtendedMathLit: {
-            type: Number,
-            min: 0,
-        },
-        apsRequirementExtendedTechnicalMath: {
-            type: Number,
-            min: 0,
-        },
-
-        // Additional Subjects APS Requirement
-        // For requirements like "Any other two additional subjects totalling 8 points"
-        numAdditionalSubjects: {
-            type: Number,
-            min: 0,
-        },
-        totalApsForAdditionalSubjects: {
-            type: Number,
-            min: 0,
-        },
-
-        // Allow Life Orientation in remaining subjects and additional subjects
-        // By default, Life Orientation is excluded from "remaining-subject" and N-subjects calculations
-        // Set to true to include Life Orientation for specific courses
-        allowLifeOrientation: {
-            type: Boolean,
-            default: false,
+            },
         },
     },
     {
         timestamps: true,
-        collection: "wsu", // Explicitly set collection name
-    }
+        collection: "wsu",
+    },
 );
 
-// Indexes for better query performance
 WSUCourseSchema.index({ courseName: 1 });
 WSUCourseSchema.index({ courseCode: 1 });
 WSUCourseSchema.index({ apsRequirement: 1 });

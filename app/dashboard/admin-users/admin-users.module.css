@@ -12,7 +12,7 @@
 }
 
 .headerContent {
-    max-width: 1400px;
+    /* max-width: 1400px; */
     margin: 0 auto;
     padding: 2rem;
     display: flex;
@@ -86,7 +86,7 @@
 
 /* Main Content */
 .main {
-    max-width: 1400px;
+    /* max-width: 1400px; */
     margin: 0 auto;
     padding: 2rem;
     animation: fadeIn 0.6s ease-out;

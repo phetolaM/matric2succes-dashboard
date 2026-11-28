@@ -8,52 +8,37 @@ export async function PATCH(request, { params }) {
     try {
         const { id } = await params;
         const body = await request.json();
-        const { email } = body || {};
-
-        if (!email) {
-            return NextResponse.json(
-                { error: "Email required" },
-                { status: 400 },
-            );
-        }
+        const email = String(body?.email || "").trim().toLowerCase();
+        const adminName = String(body?.adminName || "").trim();
 
         if (!mongoose.Types.ObjectId.isValid(id)) {
-            return NextResponse.json(
-                { error: "Invalid admin ID" },
-                { status: 400 },
-            );
+            return NextResponse.json({ error: "Invalid admin ID" }, { status: 400 });
+        }
+        if (!email || !adminName) {
+            return NextResponse.json({ error: "Name and email required" }, { status: 400 });
+        }
+        if (adminName.length > 100) {
+            return NextResponse.json({ error: "Name is too long" }, { status: 400 });
         }
 
         const conn = await getDbConnection(DATABASES.ADMIN);
         const AdminCredential = getAdminCredentialModel(conn);
 
-        // Check if another admin already has this email
-        const existing = await AdminCredential.findOne({
-            email: email.trim().toLowerCase(),
-            _id: { $ne: id },
-        });
-
+        const existing = await AdminCredential.findOne({ email, _id: { $ne: id } });
         if (existing) {
-            return NextResponse.json(
-                { error: "Email already in use" },
-                { status: 409 },
-            );
+            return NextResponse.json({ error: "Email already in use" }, { status: 409 });
         }
 
         const updated = await AdminCredential.findByIdAndUpdate(
             id,
-            { email: email.trim().toLowerCase() },
-            { new: true },
+            { $set: { email, adminName } },
+            { new: true, runValidators: true },
         ).select("-password");
 
         if (!updated) {
-            return NextResponse.json(
-                { error: "Admin not found" },
-                { status: 404 },
-            );
+            return NextResponse.json({ error: "Admin not found" }, { status: 404 });
         }
 
-        console.log("Admin updated:", email);
         return NextResponse.json(updated, { status: 200 });
     } catch (err) {
         console.error("Update admin error:", err);

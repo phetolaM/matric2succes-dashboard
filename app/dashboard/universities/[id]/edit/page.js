@@ -3,7 +3,66 @@
 import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import styles from "../../universities.module.css";
-import { FiArrowLeft, FiSave, FiX } from "react-icons/fi";
+import {
+    FiAlertCircle,
+    FiArrowLeft,
+    FiAward,
+    FiBarChart2,
+    FiBookOpen,
+    FiCheckCircle,
+    FiCircle,
+    FiCreditCard,
+    FiFileText,
+    FiGlobe,
+    FiHome,
+    FiInfo,
+    FiLoader,
+    FiMail,
+    FiMapPin,
+    FiPhone,
+    FiPlus,
+    FiSave,
+    FiTrash2,
+    FiType,
+    FiUploadCloud,
+    FiX,
+} from "react-icons/fi";
+
+/* Design-only helpers */
+function Card({ icon: Icon, title, desc, action, children }) {
+    return (
+        <section className={styles.card}>
+            <header className={styles.cardHead}>
+                <span className={styles.cardIcon}>
+                    <Icon />
+                </span>
+                <div className={styles.cardTitle}>
+                    <h3>{title}</h3>
+                    {desc && <p>{desc}</p>}
+                </div>
+                {action}
+            </header>
+            <div className={styles.cardBody}>{children}</div>
+        </section>
+    );
+}
+
+function Field({ label, icon: Icon, required, fullRow, children }) {
+    return (
+        <label className={`${styles.field} ${fullRow ? styles.fullRow : ""}`}>
+            <span className={styles.label}>
+                {label}
+                {required && <span className={styles.required}>*</span>}
+            </span>
+            <span
+                className={`${styles.control} ${Icon ? "" : styles.controlPlain}`}
+            >
+                {Icon && <Icon className={styles.controlIcon} />}
+                {children}
+            </span>
+        </label>
+    );
+}
 
 export default function EditUniversityPage() {
     const router = useRouter();
@@ -251,8 +310,8 @@ export default function EditUniversityPage() {
 
     if (loading) {
         return (
-            <div className={styles.formContainer}>
-                <div className={styles.loadingContainer}>
+            <div className={styles.page}>
+                <div className={styles.centerState}>
                     <div className={styles.spinner} />
                     <p>Loading university...</p>
                 </div>
@@ -262,21 +321,36 @@ export default function EditUniversityPage() {
 
     if (!formData) {
         return (
-            <div className={styles.formContainer}>
-                <div className={styles.errorMessage}>
-                    University not found
+            <div className={styles.page}>
+                <div className={styles.centerState}>
+                    <FiAlertCircle size={40} />
+                    <h3>University not found</h3>
                     <button
+                        type="button"
+                        className={styles.cancelButton}
+                        style={{ padding: "0 20px" }}
                         onClick={() => router.push("/dashboard/universities")}
                     >
+                        <FiArrowLeft />
                         Back to List
                     </button>
                 </div>
             </div>
         );
     }
+
+    /* Display-only values for the summary panel */
+    const campusCount = (formData.campusesList || []).length;
+    const checklist = [
+        { label: "Title", ok: Boolean((formData.title || "").trim()) },
+        { label: "Subtitle", ok: Boolean((formData.subtitle || "").trim()) },
+        { label: "Image", ok: Boolean(receivedImageUrl || formData.image) },
+        { label: "Prospectus PDF", ok: Boolean(formData.prospectus?.link) },
+    ];
+
     return (
-        <div className={styles.formContainer}>
-            <header className={styles.formHeader}>
+        <div className={styles.page}>
+            <header className={styles.header}>
                 <button
                     className={styles.backButton}
                     onClick={() => router.push("/dashboard/universities")}
@@ -284,365 +358,516 @@ export default function EditUniversityPage() {
                     <FiArrowLeft />
                     Back
                 </button>
-                <h2>Edit University: {formData.title}</h2>
+                <div className={styles.headerTitle}>
+                    <span className={styles.titleIcon}>
+                        <FiAward />
+                    </span>
+                    <div>
+                        <h2>Edit University</h2>
+                        <p>{formData.subtitle}</p>
+                    </div>
+                </div>
             </header>
 
             {error && (
-                <div className={styles.errorMessage}>
-                    {error}
-                    <button onClick={() => setError(null)}>
+                <div className={styles.errorBanner}>
+                    <FiAlertCircle />
+                    <span>{error}</span>
+                    <button type="button" onClick={() => setError(null)}>
                         <FiX />
                     </button>
                 </div>
             )}
 
-            <form onSubmit={handleSubmit} className={styles.form}>
-                {/* Basic Info */}
-                <section className={styles.formSection}>
-                    <h3>Basic Information</h3>
-
-                    <div className={styles.formGroup}>
-                        <label>Title *</label>
-                        <input
-                            type="text"
-                            name="title"
-                            value={formData.title}
-                            onChange={handleInputChange}
-                            required
-                        />
-                    </div>
-
-                    <div className={styles.formGroup}>
-                        <label>Subtitle *</label>
-                        <input
-                            type="text"
-                            name="subtitle"
-                            value={formData.subtitle}
-                            onChange={handleInputChange}
-                            required
-                        />
-                    </div>
-
-                    <div className={styles.formGroup}>
-                        <label>Image</label>
-                        <input
-                            type="file"
-                            accept="image/*"
-                            onChange={(e) =>
-                                handleImageUpload(e.target.files?.[0])
-                            }
-                        />
-                        <p className={styles.helperText}>
-                            Upload an image; it will be saved to Supabase
-                            Storage and the URL stored in the database.
-                        </p>
-                        {uploadingImage && (
-                            <p className={styles.helperText}>
-                                Uploading image...
-                            </p>
-                        )}
-                        {imageError && (
-                            <p className={styles.errorInline}>{imageError}</p>
-                        )}
-                        {(receivedImageUrl || formData.image) && (
-                            <div className={styles.imagePreviewWrapper}>
-                                <img
-                                    src={receivedImageUrl || formData.image}
-                                    alt="University"
-                                    className={styles.imagePreview}
-                                    onError={(e) => {
-                                        console.error(
-                                            "[Edit] Image preview error:",
-                                            e,
-                                        );
-                                        e.target.alt = "Failed to load image";
-                                    }}
+            <form onSubmit={handleSubmit} className={styles.layout}>
+                <div className={styles.main}>
+                    {/* Basic Info */}
+                    <Card
+                        icon={FiInfo}
+                        title="Basic Information"
+                        desc="Name, image, history and the official website."
+                    >
+                        <div className={styles.grid2}>
+                            <Field label="Title" icon={FiType} required>
+                                <input
+                                    type="text"
+                                    name="title"
+                                    value={formData.title}
+                                    onChange={handleInputChange}
+                                    required
                                 />
-                                <p className={styles.helperTextSmall}>
-                                    URL: {receivedImageUrl || formData.image}
-                                </p>
-                                {receivedImageUrl && (
-                                    <p
-                                        className={styles.helperTextSmall}
-                                        style={{
-                                            fontSize: "0.8em",
-                                            color: "#666",
-                                        }}
-                                    >
-                                        Saved in form (will be persisted on
-                                        submit)
+                            </Field>
+
+                            <Field label="Subtitle" icon={FiType} required>
+                                <input
+                                    type="text"
+                                    name="subtitle"
+                                    value={formData.subtitle}
+                                    onChange={handleInputChange}
+                                    required
+                                />
+                            </Field>
+
+                            <Field
+                                label="Official Link"
+                                icon={FiGlobe}
+                                fullRow
+                            >
+                                <input
+                                    type="url"
+                                    name="officialLink"
+                                    value={formData.officialLink || ""}
+                                    onChange={handleInputChange}
+                                    placeholder="https://example.com"
+                                />
+                            </Field>
+
+                          
+
+                            <div className={`${styles.field} ${styles.fullRow}`}>
+                                <span className={styles.label}>Image</span>
+                                <label className={styles.dropzone}>
+                                    <span className={styles.dropzoneIcon}>
+                                        <FiUploadCloud />
+                                    </span>
+                                    <span className={styles.dropzoneText}>
+                                        <strong>
+                                            Click to upload a new image
+                                        </strong>
+                                        <span>
+                                            PNG or JPG, up to 5MB. Replaces the
+                                            current image.
+                                        </span>
+                                    </span>
+                                    <input
+                                        className={styles.fileInput}
+                                        type="file"
+                                        accept="image/*"
+                                        onChange={(e) =>
+                                            handleImageUpload(
+                                                e.target.files?.[0],
+                                            )
+                                        }
+                                    />
+                                </label>
+                                {uploadingImage && (
+                                    <span className={styles.uploading}>
+                                        <FiLoader className={styles.spin} />
+                                        Uploading image...
+                                    </span>
+                                )}
+                                {imageError && (
+                                    <p className={styles.errorInline}>
+                                        <FiAlertCircle />
+                                        {imageError}
                                     </p>
+                                )}
+                                {(receivedImageUrl || formData.image) && (
+                                    <div className={styles.imagePreviewWrapper}>
+                                        <img
+                                            src={
+                                                receivedImageUrl ||
+                                                formData.image
+                                            }
+                                            alt="University"
+                                            className={styles.imagePreview}
+                                            onError={(e) => {
+                                                console.error(
+                                                    "[Edit] Image preview error:",
+                                                    e,
+                                                );
+                                                e.target.alt =
+                                                    "Failed to load image";
+                                            }}
+                                        />
+                                        <div className={styles.previewMeta}>
+                                            <strong>
+                                                <FiCheckCircle />
+                                                {receivedImageUrl
+                                                    ? "New image uploaded"
+                                                    : "Current image"}
+                                            </strong>
+                                            <span>
+                                                {receivedImageUrl ||
+                                                    formData.image}
+                                            </span>
+                                            {receivedImageUrl && (
+                                                <span>
+                                                    It will be saved when you
+                                                    save changes.
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </Card>
+
+                    {/* Contact Info */}
+                    {/* <Card
+                        icon={FiPhone}
+                        title="Contact Information"
+                        desc="How students can reach the university."
+                    >
+                        <div className={styles.grid2}>
+                            <Field label="Address" icon={FiMapPin} fullRow>
+                                <input
+                                    type="text"
+                                    name="contact.address"
+                                    value={formData.contact?.address || ""}
+                                    onChange={handleInputChange}
+                                />
+                            </Field>
+
+                            <Field label="Phone" icon={FiPhone}>
+                                <input
+                                    type="tel"
+                                    name="contact.phone"
+                                    value={formData.contact?.phone || ""}
+                                    onChange={handleInputChange}
+                                />
+                            </Field>
+
+                            <Field label="Email" icon={FiMail}>
+                                <input
+                                    type="email"
+                                    name="contact.email"
+                                    value={formData.contact?.email || ""}
+                                    onChange={handleInputChange}
+                                />
+                            </Field>
+                        </div>
+                    </Card> */}
+
+                    {/* Stats */}
+                    <Card
+                        icon={FiBarChart2}
+                        title="Statistics"
+                        desc="Numbers shown on the university card."
+                    >
+                        <div className={styles.grid2}>
+                            <Field label="Number of Courses" icon={FiBookOpen}>
+                                <input
+                                    type="number"
+                                    name="stats.courses"
+                                    value={formData.stats?.courses || 0}
+                                    onChange={handleInputChange}
+                                    min="0"
+                                />
+                            </Field>
+
+                            <Field label="Number of Campuses" icon={FiHome}>
+                                <input
+                                    type="number"
+                                    name="stats.campuses"
+                                    value={formData.stats?.campuses || 0}
+                                    onChange={handleInputChange}
+                                    min="0"
+                                />
+                            </Field>
+                        </div>
+                    </Card>
+
+                    {/* Application Info */}
+                    <Card
+                        icon={FiCreditCard}
+                        title="Application Information"
+                        desc="Whether students can apply, and the fee."
+                    >
+                        <div className={styles.grid2}>
+                            <label
+                                className={`${styles.switchRow} ${styles.fullRow}`}
+                            >
+                                <input
+                                    className={styles.switchInput}
+                                    type="checkbox"
+                                    name="isApplicationOpen"
+                                    checked={formData.isApplicationOpen || false}
+                                    onChange={handleInputChange}
+                                />
+                                <span className={styles.switchTrack} />
+                                <span className={styles.switchText}>
+                                    <strong>Applications are Open</strong>
+                                    <span>
+                                        Turn this on while the university is
+                                        accepting applications.
+                                    </span>
+                                </span>
+                            </label>
+
+                            <Field label="Application Fee" icon={FiCreditCard}>
+                                <input
+                                    type="number"
+                                    name="applicationFee"
+                                    value={formData.applicationFee || 0}
+                                    onChange={handleInputChange}
+                                    min="0"
+                                />
+                            </Field>
+                        </div>
+                    </Card>
+
+                    {/* Campuses */}
+                    <Card
+                        icon={FiMapPin}
+                        title="Campuses"
+                        desc="Add each campus with its location."
+                        action={
+                            <button
+                                type="button"
+                                onClick={() => addArrayItem("campusesList")}
+                                className={styles.addItemButton}
+                            >
+                                <FiPlus />
+                                Add Campus
+                            </button>
+                        }
+                    >
+                        {campusCount === 0 ? (
+                            <div className={styles.emptyList}>
+                                <FiHome />
+                                No campuses added yet.
+                            </div>
+                        ) : (
+                            <div className={styles.campusList}>
+                                {(formData.campusesList || []).map(
+                                    (campus, idx) => (
+                                        <div
+                                            key={idx}
+                                            className={styles.campusRow}
+                                        >
+                                            <span
+                                                className={styles.campusIndex}
+                                            >
+                                                {idx + 1}
+                                            </span>
+
+                                            <Field label="Campus Name">
+                                                <input
+                                                    type="text"
+                                                    value={campus.name || ""}
+                                                    onChange={(e) =>
+                                                        updateArrayItem(
+                                                            "campusesList",
+                                                            idx,
+                                                            {
+                                                                ...campus,
+                                                                name: e.target
+                                                                    .value,
+                                                            },
+                                                        )
+                                                    }
+                                                />
+                                            </Field>
+
+                                            <Field label="Location">
+                                                <input
+                                                    type="text"
+                                                    value={
+                                                        campus.location || ""
+                                                    }
+                                                    onChange={(e) =>
+                                                        updateArrayItem(
+                                                            "campusesList",
+                                                            idx,
+                                                            {
+                                                                ...campus,
+                                                                location:
+                                                                    e.target
+                                                                        .value,
+                                                            },
+                                                        )
+                                                    }
+                                                />
+                                            </Field>
+
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    removeArrayItem(
+                                                        "campusesList",
+                                                        idx,
+                                                    )
+                                                }
+                                                className={styles.removeButton}
+                                                aria-label="Remove campus"
+                                                title="Remove campus"
+                                            >
+                                                <FiTrash2 />
+                                            </button>
+                                        </div>
+                                    ),
                                 )}
                             </div>
                         )}
-                    </div>
+                    </Card>
 
-                    <div className={styles.formGroup}>
-                        <label>History</label>
-                        <textarea
-                            name="history"
-                            value={formData.history || ""}
-                            onChange={handleInputChange}
-                            rows={4}
-                        />
-                    </div>
+                    {/* Prospectus */}
+                    <Card
+                        icon={FiFileText}
+                        title="Prospectus Document"
+                        desc="Only one prospectus PDF is kept. A new upload replaces the previous one."
+                    >
+                        <div className={styles.grid2}>
+                            <Field label="Prospectus Name" icon={FiType}>
+                                <input
+                                    type="text"
+                                    value={formData.prospectus?.name || ""}
+                                    onChange={(e) =>
+                                        setFormData((prev) => ({
+                                            ...prev,
+                                            prospectus: {
+                                                ...prev.prospectus,
+                                                name: e.target.value,
+                                            },
+                                        }))
+                                    }
+                                    placeholder="e.g., 2025 Prospectus"
+                                />
+                            </Field>
 
-                    <div className={styles.formGroup}>
-                        <label>Official Link</label>
-                        <input
-                            type="url"
-                            name="officialLink"
-                            value={formData.officialLink || ""}
-                            onChange={handleInputChange}
-                            placeholder="https://example.com"
-                        />
-                    </div>
-                </section>
+                            <Field label="Year" icon={FiBarChart2}>
+                                <input
+                                    type="number"
+                                    value={
+                                        formData.prospectus?.year ||
+                                        new Date().getFullYear()
+                                    }
+                                    onChange={(e) =>
+                                        setFormData((prev) => ({
+                                            ...prev,
+                                            prospectus: {
+                                                ...prev.prospectus,
+                                                year: Number(e.target.value),
+                                            },
+                                        }))
+                                    }
+                                    min="2000"
+                                    max={new Date().getFullYear()}
+                                />
+                            </Field>
 
-                {/* Contact Info */}
-                <section className={styles.formSection}>
-                    <h3>Contact Information</h3>
+                            <div className={`${styles.field} ${styles.fullRow}`}>
+                                <span className={styles.label}>PDF File</span>
+                                <label className={styles.dropzone}>
+                                    <span className={styles.dropzoneIcon}>
+                                        <FiUploadCloud />
+                                    </span>
+                                    <span className={styles.dropzoneText}>
+                                        <strong>
+                                            Click to upload a new PDF
+                                        </strong>
+                                        <span>
+                                            PDF only, up to 50MB. Replaces the
+                                            current file.
+                                        </span>
+                                    </span>
+                                    <input
+                                        className={styles.fileInput}
+                                        type="file"
+                                        accept="application/pdf"
+                                        onChange={(e) =>
+                                            handleProspectusPDFUpload(
+                                                e.target.files?.[0],
+                                            )
+                                        }
+                                    />
+                                </label>
+                                {uploadingPDF && (
+                                    <span className={styles.uploading}>
+                                        <FiLoader className={styles.spin} />
+                                        Uploading PDF...
+                                    </span>
+                                )}
+                                {formData.prospectus?.link && (
+                                    <div className={styles.pdfChip}>
+                                        <FiFileText />
+                                        <div className={styles.pdfChipText}>
+                                            <strong>PDF uploaded</strong>
+                                            <span>
+                                                {formData.prospectus.link}
+                                            </span>
+                                        </div>
+                                        <a
+                                            href={formData.prospectus.link}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                        >
+                                            View
+                                        </a>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </Card>
+                </div>
 
-                    <div className={styles.formGroup}>
-                        <label>Address</label>
-                        <input
-                            type="text"
-                            name="contact.address"
-                            value={formData.contact?.address || ""}
-                            onChange={handleInputChange}
-                        />
-                    </div>
+                {/* Summary and actions */}
+                <aside className={styles.side}>
+                    <section className={styles.card}>
+                        <div className={styles.summaryHead}>
+                            <h3>Summary</h3>
+                            <span
+                                className={`${styles.statusPill} ${formData.isApplicationOpen ? styles.statusOpen : styles.statusClosed}`}
+                            >
+                                <span className={styles.statusDot} />
+                                {formData.isApplicationOpen
+                                    ? "Applications open"
+                                    : "Applications closed"}
+                            </span>
+                        </div>
+                        <div className={styles.summaryStats}>
+                            <div className={styles.summaryStat}>
+                                <strong>{formData.stats?.courses || 0}</strong>
+                                <span>Courses</span>
+                            </div>
+                            <div className={styles.summaryStat}>
+                                <strong>{campusCount}</strong>
+                                <span>Campuses listed</span>
+                            </div>
+                        </div>
+                        <ul className={styles.checklist}>
+                            {checklist.map((item) => (
+                                <li
+                                    key={item.label}
+                                    className={
+                                        item.ok
+                                            ? styles.checkOk
+                                            : styles.checkTodo
+                                    }
+                                >
+                                    {item.ok ? <FiCheckCircle /> : <FiCircle />}
+                                    {item.label}
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
 
-                    <div className={styles.formGroup}>
-                        <label>Phone</label>
-                        <input
-                            type="tel"
-                            name="contact.phone"
-                            value={formData.contact?.phone || ""}
-                            onChange={handleInputChange}
-                        />
-                    </div>
-
-                    <div className={styles.formGroup}>
-                        <label>Email</label>
-                        <input
-                            type="email"
-                            name="contact.email"
-                            value={formData.contact?.email || ""}
-                            onChange={handleInputChange}
-                        />
-                    </div>
-                </section>
-
-                {/* Stats */}
-                <section className={styles.formSection}>
-                    <h3>Statistics</h3>
-
-                    <div className={styles.formGroup}>
-                        <label>Number of Courses</label>
-                        <input
-                            type="number"
-                            name="stats.courses"
-                            value={formData.stats?.courses || 0}
-                            onChange={handleInputChange}
-                            min="0"
-                        />
-                    </div>
-
-                    <div className={styles.formGroup}>
-                        <label>Number of Campuses</label>
-                        <input
-                            type="number"
-                            name="stats.campuses"
-                            value={formData.stats?.campuses || 0}
-                            onChange={handleInputChange}
-                            min="0"
-                        />
-                    </div>
-                </section>
-
-                {/* Application Info */}
-                <section className={styles.formSection}>
-                    <h3>Application Information</h3>
-
-                    <div className={styles.formGroup}>
-                        <label>
-                            <input
-                                type="checkbox"
-                                name="isApplicationOpen"
-                                checked={formData.isApplicationOpen || false}
-                                onChange={handleInputChange}
-                            />
-                            Applications are Open
-                        </label>
-                    </div>
-
-                    <div className={styles.formGroup}>
-                        <label>Application Fee</label>
-                        <input
-                            type="number"
-                            name="applicationFee"
-                            value={formData.applicationFee || 0}
-                            onChange={handleInputChange}
-                            min="0"
-                        />
-                    </div>
-                </section>
-
-                {/* Campuses */}
-                <section className={styles.formSection}>
-                    <div className={styles.sectionHeader}>
-                        <h3>Campuses</h3>
+                    <section className={`${styles.card} ${styles.actionsCard}`}>
+                        <button
+                            type="submit"
+                            disabled={saving || uploadingImage || uploadingPDF}
+                            className={styles.submitButton}
+                        >
+                            <FiSave />
+                            {saving
+                                ? "Saving..."
+                                : uploadingImage || uploadingPDF
+                                  ? "Uploading..."
+                                  : "Save Changes"}
+                        </button>
                         <button
                             type="button"
-                            onClick={() => addArrayItem("campusesList")}
-                            className={styles.addItemButton}
+                            onClick={() =>
+                                router.push("/dashboard/universities")
+                            }
+                            className={styles.cancelButton}
                         >
-                            + Add Campus
+                            Cancel
                         </button>
-                    </div>
-
-                    {(formData.campusesList || []).map((campus, idx) => (
-                        <div key={idx} className={styles.arrayItem}>
-                            <div className={styles.formGroup}>
-                                <label>Campus Name</label>
-                                <input
-                                    type="text"
-                                    value={campus.name || ""}
-                                    onChange={(e) =>
-                                        updateArrayItem("campusesList", idx, {
-                                            ...campus,
-                                            name: e.target.value,
-                                        })
-                                    }
-                                />
-                            </div>
-
-                            <div className={styles.formGroup}>
-                                <label>Location</label>
-                                <input
-                                    type="text"
-                                    value={campus.location || ""}
-                                    onChange={(e) =>
-                                        updateArrayItem("campusesList", idx, {
-                                            ...campus,
-                                            location: e.target.value,
-                                        })
-                                    }
-                                />
-                            </div>
-
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    removeArrayItem("campusesList", idx)
-                                }
-                                className={styles.removeItemButton}
-                            >
-                                <FiX /> Remove
-                            </button>
-                        </div>
-                    ))}
-                </section>
-
-                {/* Prospectus */}
-                <section className={styles.formSection}>
-                    <h3>Prospectus Document</h3>
-                    <p className={styles.helperText}>
-                        Upload only one prospectus PDF. Uploading a new one will
-                        replace the previous one.
-                    </p>
-
-                    <div className={styles.arrayItem}>
-                        <div className={styles.formGroup}>
-                            <label>Prospectus Name</label>
-                            <input
-                                type="text"
-                                value={formData.prospectus?.name || ""}
-                                onChange={(e) =>
-                                    setFormData((prev) => ({
-                                        ...prev,
-                                        prospectus: {
-                                            ...prev.prospectus,
-                                            name: e.target.value,
-                                        },
-                                    }))
-                                }
-                                placeholder="e.g., 2025 Prospectus"
-                            />
-                        </div>
-
-                        <div className={styles.formGroup}>
-                            <label>Year</label>
-                            <input
-                                type="number"
-                                value={
-                                    formData.prospectus?.year ||
-                                    new Date().getFullYear()
-                                }
-                                onChange={(e) =>
-                                    setFormData((prev) => ({
-                                        ...prev,
-                                        prospectus: {
-                                            ...prev.prospectus,
-                                            year: Number(e.target.value),
-                                        },
-                                    }))
-                                }
-                                min="2000"
-                                max={new Date().getFullYear()}
-                            />
-                        </div>
-
-                        <div className={styles.formGroup}>
-                            <label>PDF File</label>
-                            <input
-                                type="file"
-                                accept="application/pdf"
-                                onChange={(e) =>
-                                    handleProspectusPDFUpload(
-                                        e.target.files?.[0],
-                                    )
-                                }
-                            />
-                            {formData.prospectus?.link && (
-                                <div style={{ marginTop: "8px" }}>
-                                    <p className={styles.helperTextSmall}>
-                                        ✓ PDF uploaded:{" "}
-                                        {formData.prospectus.link.substring(
-                                            0,
-                                            50,
-                                        )}
-                                        ...
-                                    </p>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                </section>
-
-                {/* Form Actions */}
-                <div className={styles.formActions}>
-                    <button
-                        type="button"
-                        onClick={() => router.push("/dashboard/universities")}
-                        className={styles.cancelButton}
-                    >
-                        Cancel
-                    </button>
-                    <button
-                        type="submit"
-                        disabled={saving || uploadingImage || uploadingPDF}
-                        className={styles.submitButton}
-                    >
-                        <FiSave />
-                        {saving
-                            ? "Saving..."
-                            : uploadingImage || uploadingPDF
-                              ? "Uploading..."
-                              : "Save Changes"}
-                    </button>
-                </div>
+                    </section>
+                </aside>
             </form>
         </div>
     );

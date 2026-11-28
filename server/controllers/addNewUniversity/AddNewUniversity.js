@@ -7,7 +7,7 @@ export const addNewUniversity = async (req, res) => {
         const {
             title,
             subtitle,
-            history,
+          
             officialLink,
             contactAddress,
             contactPhone,
@@ -50,7 +50,7 @@ export const addNewUniversity = async (req, res) => {
         const newUniversity = new University({
             title,
             subtitle,
-            history,
+           
             officialLink,
             image: req.files["image"]?.[0]?.path
                 ? normalizePath(req.files["image"]?.[0]?.path)

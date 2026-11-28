@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import styles from "./admin-users.module.css";
-import { FaArrowLeft, FaPlus, FaEdit, FaEye, FaEyeSlash, FaTrash, FaUserShield } from "react-icons/fa";
+import { FaArrowLeft, FaPlus, FaEdit, FaEye, FaEyeSlash, FaUserShield } from "react-icons/fa";
 
 export default function AdminUsersPage() {
     const router = useRouter();
@@ -12,7 +12,9 @@ export default function AdminUsersPage() {
     const [showForm, setShowForm] = useState(false);
     const [editingId, setEditingId] = useState(null);
     const [editEmail, setEditEmail] = useState("");
+    const [editAdminName, setEditAdminName] = useState("");
     const [newEmail, setNewEmail] = useState("");
+    const [newAdminName, setNewAdminName] = useState(""); // was missing
     const [newPassword, setNewPassword] = useState("");
     const [newRole, setNewRole] = useState("admin");
     const [showPassword, setShowPassword] = useState({});
@@ -43,8 +45,8 @@ export default function AdminUsersPage() {
         e.preventDefault();
         setFormError("");
 
-        if (!newEmail || !newPassword) {
-            setFormError("Email and password required");
+        if (!newAdminName.trim() || !newEmail.trim() || !newPassword) {
+            setFormError("Name, email and password are required");
             return;
         }
 
@@ -54,7 +56,8 @@ export default function AdminUsersPage() {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    email: newEmail,
+                    email: newEmail.trim(),
+                    adminName: newAdminName.trim(),
                     password: newPassword,
                     role: newRole,
                 }),
@@ -70,6 +73,7 @@ export default function AdminUsersPage() {
             setShowForm(false);
             setNewEmail("");
             setNewPassword("");
+            setNewAdminName("");
             setNewRole("admin");
         } catch (err) {
             setFormError("Error creating admin");
@@ -79,7 +83,12 @@ export default function AdminUsersPage() {
         }
     };
 
-    const handleEditEmail = async (adminId) => {
+    // Saves both the name and the email of the admin being edited
+    const handleEditAdmin = async (adminId) => {
+        if (!editAdminName.trim()) {
+            setFormError("Name cannot be empty");
+            return;
+        }
         if (!editEmail.trim()) {
             setFormError("Email cannot be empty");
             return;
@@ -87,27 +96,46 @@ export default function AdminUsersPage() {
 
         try {
             setFormLoading(true);
+            setFormError("");
             const res = await fetch(`/api/admins/${adminId}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email: editEmail }),
+                body: JSON.stringify({
+                    email: editEmail.trim(),
+                    adminName: editAdminName.trim(),
+                }),
             });
 
             if (!res.ok) {
                 const data = await res.json();
-                setFormError(data.error || "Failed to update email");
+                setFormError(data.error || "Failed to update admin");
                 return;
             }
 
             await fetchAdmins();
             setEditingId(null);
             setEditEmail("");
+            setEditAdminName("");
         } catch (err) {
-            setFormError("Error updating email");
+            setFormError("Error updating admin");
             console.error(err);
         } finally {
             setFormLoading(false);
         }
+    };
+
+    const startEditing = (admin) => {
+        setEditingId(admin._id);
+        setEditEmail(admin.email || "");
+        setEditAdminName(admin.adminName || "");
+        setFormError("");
+    };
+
+    const cancelEditing = () => {
+        setEditingId(null);
+        setEditEmail("");
+        setEditAdminName("");
+        setFormError("");
     };
 
     const togglePasswordView = (adminId) => {
@@ -184,12 +212,23 @@ export default function AdminUsersPage() {
                     <div className={styles.formCard}>
                         <form className={styles.addForm} onSubmit={handleAddAdmin}>
                             <h2 className={styles.formTitle}>Create New Admin</h2>
-                            
+
                             {formError && (
                                 <div className={styles.formError}>{formError}</div>
                             )}
 
                             <div className={styles.formRow}>
+                                <div className={styles.formGroup}>
+                                    <label>Admin Name</label>
+                                    <input
+                                        type="text"
+                                        placeholder="e.g., Thabo Mokoena"
+                                        value={newAdminName}
+                                        onChange={(e) => setNewAdminName(e.target.value)}
+                                        maxLength={100}
+                                        required
+                                    />
+                                </div>
                                 <div className={styles.formGroup}>
                                     <label>Email Address</label>
                                     <input
@@ -208,6 +247,7 @@ export default function AdminUsersPage() {
                                         placeholder="Minimum 6 characters"
                                         value={newPassword}
                                         onChange={(e) => setNewPassword(e.target.value)}
+                                        minLength={6}
                                         required
                                     />
                                 </div>
@@ -237,6 +277,13 @@ export default function AdminUsersPage() {
                     </div>
                 )}
 
+                {/* Errors from editing a row (the add form shows its own) */}
+                {formError && editingId && (
+                    <div className={styles.errorBanner}>
+                        <span>{formError}</span>
+                    </div>
+                )}
+
                 {/* Admins Table */}
                 {loading ? (
                     <div className={styles.loadingContainer}>
@@ -255,6 +302,7 @@ export default function AdminUsersPage() {
                             <table className={styles.table}>
                                 <thead>
                                     <tr>
+                                        <th>Name</th>
                                         <th>Email</th>
                                         <th>Role</th>
                                         <th>Password (Hashed)</th>
@@ -263,103 +311,132 @@ export default function AdminUsersPage() {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {admins.map((admin) => (
-                                        <tr key={admin._id}>
-                                            <td>
-                                                {editingId === admin._id ? (
-                                                    <div className={styles.editInput}>
-                                                        <input
-                                                            type="email"
-                                                            value={editEmail}
-                                                            onChange={(e) =>
-                                                                setEditEmail(e.target.value)
-                                                            }
-                                                            autoFocus
-                                                        />
+                                    {admins.map((admin) => {
+                                        const isEditing = editingId === admin._id;
+                                        return (
+                                            <tr key={admin._id}>
+                                                {/* Name */}
+                                                <td>
+                                                    {isEditing ? (
+                                                        <div className={styles.editInput}>
+                                                            <input
+                                                                type="text"
+                                                                value={editAdminName}
+                                                                onChange={(e) =>
+                                                                    setEditAdminName(e.target.value)
+                                                                }
+                                                                placeholder="Admin name"
+                                                                maxLength={100}
+                                                                autoFocus
+                                                            />
+                                                        </div>
+                                                    ) : (
+                                                        <span className={styles.emailText}>
+                                                            {admin.adminName || "Not set"}
+                                                        </span>
+                                                    )}
+                                                </td>
+
+                                                {/* Email */}
+                                                <td>
+                                                    {isEditing ? (
+                                                        <div className={styles.editInput}>
+                                                            <input
+                                                                type="email"
+                                                                value={editEmail}
+                                                                onChange={(e) =>
+                                                                    setEditEmail(e.target.value)
+                                                                }
+                                                            />
+                                                        </div>
+                                                    ) : (
+                                                        <span className={styles.emailText}>
+                                                            {admin.email}
+                                                        </span>
+                                                    )}
+                                                </td>
+
+                                                {/* Role */}
+                                                <td>
+                                                    <span className={`${styles.roleBadge} ${getRoleBadgeClass(admin.role)}`}>
+                                                        {admin.role}
+                                                    </span>
+                                                </td>
+
+                                                {/* Password */}
+                                                <td>
+                                                    <div className={styles.passwordCell}>
+                                                        <span className={styles.hash}>
+                                                            {showPassword[admin._id]
+                                                                ? admin.password || "N/A"
+                                                                : "••••••••••••••••"}
+                                                        </span>
                                                         <button
-                                                            className={styles.saveButton}
+                                                            className={styles.toggleButton}
                                                             onClick={() =>
-                                                                handleEditEmail(admin._id)
+                                                                togglePasswordView(admin._id)
                                                             }
-                                                            disabled={formLoading}
+                                                            title={
+                                                                showPassword[admin._id]
+                                                                    ? "Hide"
+                                                                    : "Show"
+                                                            }
                                                         >
-                                                            {formLoading ? "..." : "Save"}
-                                                        </button>
-                                                        <button
-                                                            className={styles.cancelButton}
-                                                            onClick={() => {
-                                                                setEditingId(null);
-                                                                setFormError("");
-                                                            }}
-                                                        >
-                                                            Cancel
+                                                            {showPassword[admin._id] ? (
+                                                                <FaEyeSlash />
+                                                            ) : (
+                                                                <FaEye />
+                                                            )}
                                                         </button>
                                                     </div>
-                                                ) : (
-                                                    <span className={styles.emailText}>
-                                                        {admin.email}
-                                                    </span>
-                                                )}
-                                            </td>
-                                            <td>
-                                                <span className={`${styles.roleBadge} ${getRoleBadgeClass(admin.role)}`}>
-                                                    {admin.role}
-                                                </span>
-                                            </td>
-                                            <td>
-                                                <div className={styles.passwordCell}>
-                                                    <span className={styles.hash}>
-                                                        {showPassword[admin._id]
-                                                            ? admin.password || "N/A"
-                                                            : "••••••••••••••••"}
-                                                    </span>
-                                                    <button
-                                                        className={styles.toggleButton}
-                                                        onClick={() =>
-                                                            togglePasswordView(admin._id)
-                                                        }
-                                                        title={
-                                                            showPassword[admin._id]
-                                                                ? "Hide"
-                                                                : "Show"
-                                                        }
-                                                    >
-                                                        {showPassword[admin._id] ? (
-                                                            <FaEyeSlash />
+                                                </td>
+
+                                                {/* Created */}
+                                                <td className={styles.dateText}>
+                                                    {admin.createdAt
+                                                        ? new Date(admin.createdAt).toLocaleDateString('en-US', {
+                                                            year: 'numeric',
+                                                            month: 'short',
+                                                            day: 'numeric'
+                                                        })
+                                                        : "N/A"}
+                                                </td>
+
+                                                {/* Actions */}
+                                                <td>
+                                                    <div className={styles.actionButtons}>
+                                                        {isEditing ? (
+                                                            <>
+                                                                <button
+                                                                    className={styles.saveButton}
+                                                                    onClick={() =>
+                                                                        handleEditAdmin(admin._id)
+                                                                    }
+                                                                    disabled={formLoading}
+                                                                >
+                                                                    {formLoading ? "..." : "Save"}
+                                                                </button>
+                                                                <button
+                                                                    className={styles.cancelButton}
+                                                                    onClick={cancelEditing}
+                                                                >
+                                                                    Cancel
+                                                                </button>
+                                                            </>
                                                         ) : (
-                                                            <FaEye />
+                                                            <button
+                                                                className={styles.editButton}
+                                                                onClick={() => startEditing(admin)}
+                                                                title="Edit name and email"
+                                                            >
+                                                                <FaEdit />
+                                                            </button>
                                                         )}
-                                                    </button>
-                                                </div>
-                                            </td>
-                                            <td className={styles.dateText}>
-                                                {admin.createdAt
-                                                    ? new Date(admin.createdAt).toLocaleDateString('en-US', {
-                                                        year: 'numeric',
-                                                        month: 'short',
-                                                        day: 'numeric'
-                                                    })
-                                                    : "N/A"}
-                                            </td>
-                                            <td>
-                                                <div className={styles.actionButtons}>
-                                                    {editingId !== admin._id && (
-                                                        <button
-                                                            className={styles.editButton}
-                                                            onClick={() => {
-                                                                setEditingId(admin._id);
-                                                                setEditEmail(admin.email);
-                                                                setFormError("");
-                                                            }}
-                                                            title="Edit email"
-                                                        >
-                                                            <FaEdit />
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
                                 </tbody>
                             </table>
                         </div>

@@ -20,6 +20,9 @@ import {
     FiLock,
     FiAward,
     FiMail,
+    FiCopy,
+    FiEye,
+    FiDownload,
     FiAlertTriangle,
     FiDollarSign,
     FiFileText,
@@ -32,6 +35,7 @@ import {
 const PROGRESS_OPTIONS        = ["Not Started", "Pending", "Done"];
 const APPLICATION_STATUS_OPTIONS = ["Not Applied", "Applied", "Accepted", "Rejected"];
 const STUDENT_PROGRESS_OPTIONS = ["Not Started", "In Progress", "Done"];
+const DETAILS_FILTER_OPTIONS = ["All", "Not started", "In progress", "Submitted", "Expired", "Deleted"];
 
 /* ─────────────────────────────────────────────────
    HELPERS
@@ -54,6 +58,69 @@ function toDateInputValue(dateValue) {
 function formatCurrency(amount, currency = "R") {
     const n = Number(amount) || 0;
     return `${currency}${n.toLocaleString("en-ZA")}`;
+}
+
+function getDetailsLink(token) {
+    const baseUrl = process.env.NEXT_PUBLIC_PUBLIC_SITE_URL;
+    if (!baseUrl || !token) return "";
+    return `${baseUrl.replace(/\/$/, "")}/details/${encodeURIComponent(token)}`;
+}
+
+function getDetailsLinkState(client) {
+    if (client.detailsDataDeletedAt) return "Deleted";
+    if (client.detailsStatus === "submitted") return "Submitted";
+    if (client.detailsLinkExpiresAt && new Date(client.detailsLinkExpiresAt) < new Date()) {
+        return "Expired";
+    }
+    if (client.detailsStatus === "in_progress") return "In progress";
+    return "Not started";
+}
+
+function formatDocumentSize(sizeBytes) {
+    const size = Number(sizeBytes) || 0;
+    if (size < 1024) return `${size} B`;
+    if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+    return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatDocumentType(type) {
+    const labels = {
+        id_document: "ID Document",
+        grade11_results: "Grade 11 Results",
+        grade12_results: "Grade 12 Results",
+        higher_ed_transcript: "Higher Education Transcript",
+    };
+    return labels[type] || type || "Document";
+}
+
+function formatDateValue(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "" : date.toLocaleString();
+}
+
+function isStudentUnder18(dateOfBirth) {
+    if (!dateOfBirth) return false;
+    const birth = new Date(dateOfBirth);
+    if (Number.isNaNaN(birth.getTime())) return false;
+    const today = new Date();
+    let age = today.getFullYear() - birth.getFullYear();
+    const beforeBirthday =
+        today.getMonth() < birth.getMonth() ||
+        (today.getMonth() === birth.getMonth() && today.getDate() < birth.getDate());
+    if (beforeBirthday) age -= 1;
+    return age < 18;
+}
+
+function getEmailStatus(client) {
+    if (client.detailsLinkEmailStatus === "sent") {
+        const date = client.detailsLinkEmailedAt
+            ? new Date(client.detailsLinkEmailedAt).toLocaleString()
+            : "";
+        return `Sent to ${client.detailsLinkEmailedTo || client.email || "student"}${date ? ` on ${date}` : ""}`;
+    }
+    if (client.detailsLinkEmailStatus === "failed") return "Failed - resend";
+    return "Not sent yet";
 }
 
 /* ─────────────────────────────────────────────────
@@ -111,6 +178,28 @@ function SkeletonCard() {
     );
 }
 
+function DetailField({ label, value, copyKey, copyFieldValue, copyFieldKey, missing = false, allowCopy = true, sensitive = false }) {
+    const displayValue = value === null || value === undefined || value === "" ? "Not provided" : String(value);
+    return (
+        <div className={`${styles.detailField} ${missing ? styles.detailFieldMissing : ""} ${sensitive ? styles.sensitiveDetailField : ""}`}>
+            <span className={styles.detailFieldLabel}>{label}</span>
+            <div className={styles.detailFieldValueRow}>
+                <span className={styles.detailFieldValue}>{displayValue}</span>
+                {allowCopy && value !== null && value !== undefined && value !== "" && (
+                    <button
+                        type="button"
+                        className={styles.fieldCopyBtn}
+                        onClick={() => copyFieldValue(copyKey, value)}
+                    >
+                        <FiCopy />
+                        {copyFieldKey === copyKey ? "Copied" : "Copy"}
+                    </button>
+                )}
+            </div>
+        </div>
+    );
+}
+
 /* ─────────────────────────────────────────────────
    MAIN PAGE
 ───────────────────────────────────────────────── */
@@ -126,6 +215,21 @@ export default function ApplicationAssistancePage() {
     const [isRefreshing,         setIsRefreshing]         = useState(false);
     const [isSavingById,         setIsSavingById]         = useState({});
     const [saveSuccess,          setSaveSuccess]          = useState(false);
+    const [isExtendingDetailsLink, setIsExtendingDetailsLink] = useState(false);
+    const [copySuccess,          setCopySuccess]          = useState(false);
+    const [applicationDetails,   setApplicationDetails]   = useState(null);
+    const [loadingDetails,       setLoadingDetails]       = useState(false);
+    const [revealedIdNumber,     setRevealedIdNumber]     = useState("");
+    const [revealingIdNumber,    setRevealingIdNumber]    = useState(false);
+    const [detailsFilter,        setDetailsFilter]        = useState("All");
+    const [resendDialogOpen,     setResendDialogOpen]     = useState(false);
+    const [deleteDialogOpen,     setDeleteDialogOpen]     = useState(false);
+    const [deleteConfirmation,   setDeleteConfirmation]   = useState("");
+    const [isDeletingData,       setIsDeletingData]       = useState(false);
+    const [resendEmail,          setResendEmail]          = useState("");
+    const [updateApplicationEmail,setUpdateApplicationEmail]= useState(false);
+    const [isResending,          setIsResending]          = useState(false);
+    const [copyFieldKey,         setCopyFieldKey]         = useState("");
 
     /* modal */
     const [modalClient, setModalClient] = useState(null);
@@ -175,10 +279,28 @@ export default function ApplicationAssistancePage() {
     }, []);
 
     /* ── modal helpers ── */
-    const openModal = (client) => {
+    const openModal = async (client) => {
         setModalClient(JSON.parse(JSON.stringify(client)));
+        setApplicationDetails(null);
+        setRevealedIdNumber("");
         setModalOpen(true);
         document.body.style.overflow = "hidden";
+
+        if (!client._id || client.detailsDataDeletedAt) return;
+        try {
+            setLoadingDetails(true);
+            const res = await fetch(`/api/application-details/${client._id}`, {
+                cache: "no-store",
+            });
+            if (!res.ok) throw new Error("Failed to fetch application details");
+            setApplicationDetails(await res.json());
+        } catch (e) {
+            console.error(e);
+            setApplicationDetails({ documents: [] });
+            setError("Failed to load submitted documents.");
+        } finally {
+            setLoadingDetails(false);
+        }
     };
 
     const closeModal = () => {
@@ -234,6 +356,7 @@ export default function ApplicationAssistancePage() {
         const term = searchTerm.trim().toLowerCase();
         return clients.filter((c) => {
             if (normalizeStudentProgress(c.studentProgress) !== studentProgressFilter) return false;
+            if (detailsFilter !== "All" && getDetailsLinkState(c) !== detailsFilter) return false;
             if (!term) return true;
             return (
                 String(c.fullName    || "").toLowerCase().includes(term) ||
@@ -241,7 +364,7 @@ export default function ApplicationAssistancePage() {
                 String(c.phoneNumber || "").toLowerCase().includes(term)
             );
         });
-    }, [clients, searchTerm, studentProgressFilter]);
+    }, [clients, searchTerm, studentProgressFilter, detailsFilter]);
 
     /* ── modal field update ── */
     const updateUniField = (index, field, value) => {
@@ -286,6 +409,7 @@ export default function ApplicationAssistancePage() {
                     notes:             item.notes             || "",
                 })),
             };
+
             const res = await fetch("/api/application-assistance", {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
@@ -306,6 +430,254 @@ export default function ApplicationAssistancePage() {
             setError("Failed to save. Please retry.");
         } finally {
             setIsSavingById((prev) => ({ ...prev, [clientId]: false }));
+        }
+    };
+
+    const extendDetailsLink = async () => {
+        if (!modalClient?._id) return;
+        try {
+            setIsExtendingDetailsLink(true);
+            setError("");
+            const res = await fetch(`/api/application-assistance/${modalClient._id}/details-link`, {
+                method: "PATCH",
+            });
+            if (!res.ok) throw new Error("Extension failed");
+            const updated = await res.json();
+            setModalClient((prev) => ({ ...prev, detailsLinkExpiresAt: updated.detailsLinkExpiresAt }));
+            setClients((prev) => prev.map((client) =>
+                client._id === modalClient._id
+                    ? { ...client, detailsLinkExpiresAt: updated.detailsLinkExpiresAt }
+                    : client
+            ));
+        } catch (e) {
+            console.error(e);
+            setError("Failed to extend details link. Please retry.");
+        } finally {
+            setIsExtendingDetailsLink(false);
+        }
+    };
+
+    const copyDetailsLink = async () => {
+        const link = getDetailsLink(modalClient?.detailsToken);
+        if (!link) return;
+        try {
+            await navigator.clipboard.writeText(link);
+            setCopySuccess(true);
+            setTimeout(() => setCopySuccess(false), 2000);
+        } catch (e) {
+            console.error(e);
+            setError("Failed to copy details link.");
+        }
+    };
+
+    const openOrDownloadDocument = async (storagePath, mode) => {
+        if (!modalClient?._id || !storagePath) return;
+        try {
+            const res = await fetch(
+                `/api/application-details/${modalClient._id}/documents/sign`,
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ storagePath, mode }),
+                },
+            );
+            if (!res.ok) throw new Error("Failed to sign document");
+            const { signedUrl } = await res.json();
+            if (mode === "download") {
+                window.location.assign(signedUrl);
+            } else {
+                window.open(signedUrl, "_blank", "noopener,noreferrer");
+            }
+        } catch (e) {
+            console.error(e);
+            setError("Failed to open document. Please retry.");
+        }
+    };
+
+    const revealIdNumber = async () => {
+        if (!modalClient?._id) return;
+        try {
+            setRevealingIdNumber(true);
+            setError("");
+            const res = await fetch(
+                `/api/application-details/${modalClient._id}/reveal-id`,
+                { method: "POST" },
+            );
+            if (!res.ok) throw new Error("Failed to reveal ID number");
+            const { idNumber } = await res.json();
+            setRevealedIdNumber(idNumber);
+        } catch (e) {
+            console.error(e);
+            setError("Failed to reveal ID number.");
+        } finally {
+            setRevealingIdNumber(false);
+        }
+    };
+
+    const reopenDetailsLink = async () => {
+        if (!modalClient?._id) return;
+        if (!window.confirm("This reopens the form for the student with a new link. The old link stops working.")) return;
+        try {
+            const res = await fetch(`/api/application-assistance/${modalClient._id}/details-link/reopen`, { method: "POST" });
+            if (!res.ok) throw new Error("Reopen failed");
+            const updated = await res.json();
+            setModalClient((prev) => ({
+                ...prev,
+                detailsStatus: updated.detailsStatus,
+                detailsSubmittedAt: null,
+                detailsLinkExpiresAt: updated.detailsLinkExpiresAt,
+                detailsLinkEmailedAt: null,
+                detailsLinkEmailedTo: null,
+                detailsLinkEmailStatus: null,
+            }));
+            setApplicationDetails((prev) => prev ? { ...prev, submittedAt: null } : prev);
+            setClients((prev) => prev.map((client) => client._id === modalClient._id
+                ? { ...client, detailsStatus: updated.detailsStatus, detailsSubmittedAt: null,
+                    detailsLinkExpiresAt: updated.detailsLinkExpiresAt, detailsLinkEmailedAt: null,
+                    detailsLinkEmailedTo: null, detailsLinkEmailStatus: null }
+                : client));
+            await fetchClients();
+        } catch (e) {
+            console.error(e);
+            setError("Failed to reopen details link.");
+        }
+    };
+
+    const regenerateDetailsLink = async () => {
+        if (!modalClient?._id) return;
+        if (!window.confirm("A new link will be generated and the old link will stop working immediately.")) return;
+        try {
+            const res = await fetch(`/api/application-assistance/${modalClient._id}/details-link/regenerate`, { method: "POST" });
+            if (!res.ok) throw new Error("Regenerate failed");
+            const updated = await res.json();
+            setModalClient((prev) => ({
+                ...prev,
+                detailsStatus: updated.detailsStatus,
+                detailsLinkExpiresAt: updated.detailsLinkExpiresAt,
+            }));
+            setClients((prev) => prev.map((client) => client._id === modalClient._id
+                ? { ...client, detailsStatus: updated.detailsStatus, detailsLinkExpiresAt: updated.detailsLinkExpiresAt }
+                : client));
+            await fetchClients();
+        } catch (e) {
+            console.error(e);
+            setError("Failed to regenerate details link.");
+        }
+    };
+
+    const openResendDialog = () => {
+        setResendEmail(modalClient?.detailsLinkEmailedTo || modalClient?.email || "");
+        setUpdateApplicationEmail(false);
+        setResendDialogOpen(true);
+    };
+
+    const openDeleteDataDialog = () => {
+        setDeleteConfirmation("");
+        setDeleteDialogOpen(true);
+    };
+
+    const deleteStudentData = async () => {
+        if (!modalClient?._id) return;
+        const reference = String(modalClient.paymentReference || "").trim();
+        const confirmation = deleteConfirmation.trim();
+        if (confirmation !== "DELETE" && (!reference || confirmation !== reference)) {
+            setError("Type DELETE or the student's reference to confirm.");
+            return;
+        }
+        if (!window.confirm("Delete the student's personal details and documents permanently?")) return;
+        try {
+            setIsDeletingData(true);
+            setError("");
+            const res = await fetch(`/api/application-assistance/${modalClient._id}/delete-data`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ confirmation }),
+            });
+            if (!res.ok) throw new Error("Delete failed");
+            const deletedAt = new Date().toISOString();
+            setModalClient((prev) => ({
+                ...prev,
+                detailsDataDeletedAt: deletedAt,
+                detailsDataDeletedReason: "admin_request",
+            }));
+            setApplicationDetails(null);
+            setRevealedIdNumber("");
+            setDeleteDialogOpen(false);
+            setClients((prev) => prev.map((client) =>
+                client._id === modalClient._id
+                    ? { ...client, detailsDataDeletedAt: deletedAt, detailsDataDeletedReason: "admin_request" }
+                    : client
+            ));
+        } catch (e) {
+            console.error(e);
+            setError("Failed to delete student data.");
+        } finally {
+            setIsDeletingData(false);
+        }
+    };
+
+    const sendResendEmail = async () => {
+        if (!modalClient?._id) return;
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resendEmail.trim())) {
+            setError("Enter a valid email address.");
+            return;
+        }
+        try {
+            setIsResending(true);
+            setError("");
+            const res = await fetch(`/api/application-assistance/${modalClient._id}/details-link/resend-email`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: resendEmail.trim(),
+                    updateApplicationEmail,
+                }),
+            });
+            if (!res.ok) throw new Error("Email send failed");
+            setModalClient((prev) => ({
+                ...prev,
+                ...(updateApplicationEmail ? { email: resendEmail.trim() } : {}),
+                detailsLinkEmailStatus: "sent",
+                detailsLinkEmailedAt: new Date().toISOString(),
+                detailsLinkEmailedTo: resendEmail.trim(),
+            }));
+            setResendDialogOpen(false);
+            await fetchClients();
+        } catch (e) {
+            console.error(e);
+            setError("Failed to send details link email.");
+        } finally {
+            setIsResending(false);
+        }
+    };
+
+    const openWhatsApp = async () => {
+        if (!modalClient?._id) return;
+        try {
+            const res = await fetch(`/api/application-assistance/${modalClient._id}/details-link/whatsapp`, {
+                method: "POST",
+            });
+            if (!res.ok) {
+                const result = await res.json().catch(() => ({}));
+                throw new Error(result.error || "WhatsApp link failed");
+            }
+            const { url } = await res.json();
+            window.open(url, "_blank", "noopener,noreferrer");
+        } catch (e) {
+            console.error(e);
+            setError(e.message || "Could not open WhatsApp.");
+        }
+    };
+
+    const copyFieldValue = async (key, value) => {
+        if (!value) return;
+        try {
+            await navigator.clipboard.writeText(String(value));
+            setCopyFieldKey(key);
+            setTimeout(() => setCopyFieldKey(""), 1800);
+        } catch (e) {
+            console.error(e);
+            setError("Failed to copy value.");
         }
     };
 
@@ -464,6 +836,16 @@ export default function ApplicationAssistancePage() {
                             </button>
                         ))}
                     </div>
+                    <select
+                        className={styles.detailsFilterSelect}
+                        value={detailsFilter}
+                        onChange={(e) => setDetailsFilter(e.target.value)}
+                        aria-label="Filter by details status"
+                    >
+                        {DETAILS_FILTER_OPTIONS.map((option) => (
+                            <option key={option} value={option}>Details: {option}</option>
+                        ))}
+                    </select>
                 </div>
 
                 {/* ── CLIENT LIST ── */}
@@ -510,6 +892,9 @@ export default function ApplicationAssistancePage() {
 
                                     <div className={styles.clientRowMid}>
                                         <ProgressBadge value={client.studentProgress} />
+                                        <span className={styles.detailsStatusBadge}>
+                                            Details: {getDetailsLinkState(client)}
+                                        </span>
                                         <div className={styles.progressBarWrap}>
                                             <div className={styles.progressBarTrack}>
                                                 <div className={styles.progressBarFill} style={{ width: `${pct}%` }} />
@@ -636,6 +1021,286 @@ export default function ApplicationAssistancePage() {
                                             }
                                         />
                                     </div>
+
+                                    {/* Details link */}
+                                    <div className={styles.modalSection}>
+                                        <h3 className={styles.modalSectionTitle}>Details Link</h3>
+                                        {modalClient.detailsDataDeletedAt ? (
+                                            <div className={styles.deletedDataBanner}>
+                                                Student data deleted on {new Date(modalClient.detailsDataDeletedAt).toLocaleString()}
+                                            </div>
+                                        ) : null}
+                                        <div className={styles.detailsLinkCard}>
+                                            <div className={styles.detailsLinkRow}>
+                                                <input
+                                                    className={styles.detailsLinkInput}
+                                                    value={getDetailsLink(modalClient.detailsToken) || "No details link available"}
+                                                    readOnly
+                                                />
+                                                <button
+                                                    className={styles.copyLinkBtn}
+                                                    onClick={copyDetailsLink}
+                                                    disabled={!modalClient.detailsToken}
+                                                >
+                                                    <FiCopy />
+                                                    {copySuccess ? "Copied" : "Copy"}
+                                                </button>
+                                            </div>
+                                            <div className={styles.detailsLinkMeta}>
+                                                <span>
+                                                    <strong>State:</strong> {getDetailsLinkState(modalClient)}
+                                                </span>
+                                                <span>
+                                                    <strong>Email:</strong> {getEmailStatus(modalClient)}
+                                                </span>
+                                                <span>
+                                                    <strong>Expires:</strong>{" "}
+                                                    {modalClient.detailsLinkExpiresAt
+                                                        ? new Date(modalClient.detailsLinkExpiresAt).toLocaleString()
+                                                        : "Not set"}
+                                                </span>
+                                            </div>
+                                            <div className={styles.detailsLinkActions}>
+                                                {!modalClient.detailsDataDeletedAt && (
+                                                    <>
+                                                        <button className={styles.dangerBtn} onClick={openDeleteDataDialog}>
+                                                            Delete student data now
+                                                        </button>
+                                                        <button className={styles.extendLinkBtn} onClick={extendDetailsLink} disabled={isExtendingDetailsLink}>
+                                                            {isExtendingDetailsLink ? "Extending…" : "Extend 30 days"}
+                                                        </button>
+                                                        {modalClient.detailsStatus === "submitted" ? (
+                                                            <button className={styles.extendLinkBtn} onClick={reopenDetailsLink}>Reopen</button>
+                                                        ) : (
+                                                            <button className={styles.extendLinkBtn} onClick={regenerateDetailsLink}>Regenerate</button>
+                                                        )}
+                                                        <button className={styles.extendLinkBtn} onClick={openResendDialog}>Resend email</button>
+                                                        <button className={styles.extendLinkBtn} onClick={openWhatsApp}>Send via WhatsApp</button>
+                                                    </>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {!modalClient.detailsDataDeletedAt && ["in_progress", "submitted"].includes(modalClient.detailsStatus) && (
+                                        <div className={styles.modalSection}>
+                                            <div className={styles.uniSectionHeader}>
+                                                <h3 className={styles.modalSectionTitle}>Student Details</h3>
+                                                <button className={styles.printBtn} onClick={() => window.print()}>
+                                                    <FiFileText /> Print summary
+                                                </button>
+                                            </div>
+
+                                            {isStudentUnder18(applicationDetails?.personal?.dateOfBirth) && (
+                                                <div className={styles.under18Banner}>
+                                                    <FiAlertTriangle /> Student is under 18. Guardian consent/details should be reviewed.
+                                                </div>
+                                            )}
+
+                                            {loadingDetails ? (
+                                                <p className={styles.detailsEmptyState}>Loading student details…</p>
+                                            ) : (
+                                                <>
+                                                    {applicationDetails?.courseChoices?.length > 0 &&
+                                                        applicationDetails.courseChoices.map((uni, uniIndex) => (
+                                                            <div className={styles.detailCard} key={`${uni.universityName}-${uniIndex}`}>
+                                                                <h4>{uni.universityName || `University ${uniIndex + 1}`}</h4>
+                                                                {(uni.choices || []).map((choice, choiceIndex) => (
+                                                                    <DetailField
+                                                                        key={`${choice.courseName}-${choiceIndex}`}
+                                                                        label={`${choiceIndex + 1}${choiceIndex === 0 ? "st" : choiceIndex === 1 ? "nd" : choiceIndex === 2 ? "rd" : "th"} choice`}
+                                                                        value={`${choice.courseName || "Not selected"}${choice.source ? ` (${choice.source === "custom" ? "Custom" : "Database"})` : ""}`}
+                                                                        copyKey={`course-${uniIndex}-${choiceIndex}`}
+                                                                        copyFieldValue={copyFieldValue}
+                                                                        copyFieldKey={copyFieldKey}
+                                                                        missing={modalClient.detailsStatus === "in_progress" && !choice.courseName}
+                                                                    />
+                                                                ))}
+                                                            </div>
+                                                        ))}
+
+                                                    <div className={styles.detailGrid}>
+                                                        <div className={styles.detailCard}>
+                                                            <h4>Personal</h4>
+                                                            <DetailField label="First name" value={applicationDetails?.personal?.firstName} copyKey="firstName" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} missing={modalClient.detailsStatus === "in_progress" && !applicationDetails?.personal?.firstName} />
+                                                            <DetailField label="Last name" value={applicationDetails?.personal?.lastName} copyKey="lastName" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} missing={modalClient.detailsStatus === "in_progress" && !applicationDetails?.personal?.lastName} />
+                                                            <DetailField label="ID number" value={revealedIdNumber || (applicationDetails?.personal?.idNumberLast4 ? `•••••••••${applicationDetails.personal.idNumberLast4}` : "")} copyKey="idNumber" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} allowCopy={Boolean(revealedIdNumber)} sensitive={true} missing={modalClient.detailsStatus === "in_progress" && !applicationDetails?.personal?.idNumberLast4} />
+                                                            <DetailField label="Date of birth" value={formatDateValue(applicationDetails?.personal?.dateOfBirth)} copyKey="dateOfBirth" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                            <DetailField label="Phone" value={applicationDetails?.personal?.phoneNumber} copyKey="phone" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                            <DetailField label="Email" value={applicationDetails?.personal?.email} copyKey="detailsEmail" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                        </div>
+
+                                                        <div className={styles.detailCard}>
+                                                            <h4>Guardian</h4>
+                                                            <DetailField label="First name" value={applicationDetails?.guardian?.firstName} copyKey="guardianFirstName" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                            <DetailField label="Last name" value={applicationDetails?.guardian?.lastName} copyKey="guardianLastName" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                            <DetailField label="Relationship" value={applicationDetails?.guardian?.relationship} copyKey="guardianRelationship" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                            <DetailField label="Phone" value={applicationDetails?.guardian?.phoneNumber} copyKey="guardianPhone" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                            <DetailField label="Email" value={applicationDetails?.guardian?.email} copyKey="guardianEmail" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                            <DetailField label="Residential address" value={applicationDetails?.guardian?.residentialAddress} copyKey="guardianAddress" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                        </div>
+
+                                                        <div className={styles.detailCard}>
+                                                            <h4>Address</h4>
+                                                            <DetailField label="Street" value={applicationDetails?.address?.streetAddress} copyKey="street" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                            <DetailField label="Suburb" value={applicationDetails?.address?.suburb} copyKey="suburb" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                            <DetailField label="Town" value={applicationDetails?.address?.town} copyKey="town" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                            <DetailField label="Province" value={applicationDetails?.address?.province} copyKey="province" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                            <DetailField label="Postal code" value={applicationDetails?.address?.postalCode} copyKey="postalCode" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                        </div>
+
+                                                        <div className={styles.detailCard}>
+                                                            <h4>Current status & school</h4>
+                                                            <DetailField label="Current status" value={applicationDetails?.currentStatus} copyKey="currentStatus" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                            <DetailField label="School" value={applicationDetails?.school?.schoolName} copyKey="schoolName" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                            <DetailField label="School location" value={applicationDetails?.school?.schoolLocation} copyKey="schoolLocation" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                            <DetailField label="Matric year" value={applicationDetails?.school?.matricYear} copyKey="matricYear" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                            <DetailField label="High school status" value={applicationDetails?.school?.highSchoolStatus} copyKey="highSchoolStatus" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                        </div>
+
+                                                        <div className={styles.detailCard}>
+                                                            <h4>Higher education</h4>
+                                                            <DetailField label="Institution" value={applicationDetails?.higherEducation?.institutionName} copyKey="institutionName" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                            <DetailField label="Institution type" value={applicationDetails?.higherEducation?.institutionType} copyKey="institutionType" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                            <DetailField label="Qualification" value={applicationDetails?.higherEducation?.qualificationName} copyKey="qualificationName" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                            <DetailField label="Year of study" value={applicationDetails?.higherEducation?.yearOfStudy} copyKey="yearOfStudy" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                            <DetailField label="Student number" value={applicationDetails?.higherEducation?.studentNumber} copyKey="higherStudentNumber" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                        </div>
+
+                                                        <div className={styles.detailCard}>
+                                                            <h4>Consent & dates</h4>
+                                                            <DetailField label="POPIA accepted" value={applicationDetails?.consent?.acceptedPopia == null ? "" : applicationDetails.consent.acceptedPopia ? "Yes" : "No"} copyKey="popia" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                            <DetailField label="Accepted date" value={formatDateValue(applicationDetails?.consent?.acceptedAt)} copyKey="acceptedAt" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                            <DetailField label="Guardian consent" value={applicationDetails?.consent?.guardianConsent == null ? "" : applicationDetails.consent.guardianConsent ? "Yes" : "No"} copyKey="guardianConsent" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                            <DetailField label="Submitted date" value={formatDateValue(applicationDetails?.submittedAt)} copyKey="submittedAt" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                            <DetailField label="Last saved" value={formatDateValue(applicationDetails?.lastSavedAt)} copyKey="lastSavedAt" copyFieldValue={copyFieldValue} copyFieldKey={copyFieldKey} />
+                                                        </div>
+                                                    </div>
+                                                </>
+                                            )}
+                                            {resendDialogOpen && (
+                                                <>
+                                                    <div className={styles.overlayVisible} onClick={() => setResendDialogOpen(false)} />
+                                                    <div className={styles.resendDialog} role="dialog" aria-modal="true">
+                                                        <h3>Resend details link</h3>
+                                                        <label className={styles.resendLabel}>Email address</label>
+                                                        <input
+                                                            type="email"
+                                                            className={styles.resendInput}
+                                                            value={resendEmail}
+                                                            onChange={(e) => setResendEmail(e.target.value)}
+                                                        />
+                                                        <label className={styles.resendCheckbox}>
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={updateApplicationEmail}
+                                                                onChange={(e) => setUpdateApplicationEmail(e.target.checked)}
+                                                            />
+                                                            Also update the student email on this application
+                                                        </label>
+                                                        <div className={styles.resendActions}>
+                                                            <button className={styles.cancelBtn} onClick={() => setResendDialogOpen(false)}>Cancel</button>
+                                                            <button className={styles.saveBtn} onClick={sendResendEmail} disabled={isResending}>
+                                                                {isResending ? "Sending…" : "Send email"}
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </>
+                                            )}
+                                            {deleteDialogOpen && (
+                                                <>
+                                                    <div className={styles.overlayVisible} onClick={() => setDeleteDialogOpen(false)} />
+                                                    <div className={styles.resendDialog} role="dialog" aria-modal="true">
+                                                        <h3>Delete student data</h3>
+                                                        <p className={styles.deleteWarning}>
+                                                            This permanently deletes application details and uploaded documents. Payment and progress history will remain.
+                                                        </p>
+                                                        <label className={styles.resendLabel}>
+                                                            Type DELETE or the student reference
+                                                        </label>
+                                                        <input
+                                                            className={styles.resendInput}
+                                                            value={deleteConfirmation}
+                                                            onChange={(e) => setDeleteConfirmation(e.target.value)}
+                                                            autoComplete="off"
+                                                        />
+                                                        <div className={styles.resendActions}>
+                                                            <button className={styles.cancelBtn} onClick={() => setDeleteDialogOpen(false)}>Cancel</button>
+                                                            <button className={styles.dangerBtn} onClick={deleteStudentData} disabled={isDeletingData}>
+                                                                {isDeletingData ? "Deleting…" : "Delete permanently"}
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    {/* Submitted documents */}
+                                    {!modalClient.detailsDataDeletedAt && <div className={styles.modalSection}>
+                                        <h3 className={styles.modalSectionTitle}>Documents</h3>
+                                        {loadingDetails ? (
+                                            <p className={styles.detailsEmptyState}>Loading documents…</p>
+                                        ) : (applicationDetails?.documents || []).length === 0 ? (
+                                            <p className={styles.detailsEmptyState}>No documents submitted.</p>
+                                        ) : (
+                                            <div className={styles.documentList}>
+                                                {(applicationDetails.documents || []).map((document, index) => (
+                                                    <div
+                                                        className={styles.documentRow}
+                                                        key={`${document.storagePath}-${index}`}
+                                                    >
+                                                        <div className={styles.documentInfo}>
+                                                            <span className={styles.documentType}>
+                                                                {formatDocumentType(document.type)}
+                                                            </span>
+                                                            <strong className={styles.documentName}>
+                                                                {document.originalName}
+                                                            </strong>
+                                                            <span className={styles.documentMeta}>
+                                                                {formatDocumentSize(document.sizeBytes)}
+                                                                {document.uploadedAt
+                                                                    ? ` · ${new Date(document.uploadedAt).toLocaleString()}`
+                                                                    : ""}
+                                                            </span>
+                                                        </div>
+                                                        <div className={styles.documentActions}>
+                                                            <button
+                                                                className={styles.documentBtn}
+                                                                onClick={() => openOrDownloadDocument(document.storagePath, "view")}
+                                                            >
+                                                                <FiEye />
+                                                                View
+                                                            </button>
+                                                            <button
+                                                                className={styles.documentBtn}
+                                                                onClick={() => openOrDownloadDocument(document.storagePath, "download")}
+                                                            >
+                                                                <FiDownload />
+                                                                Download
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+
+                                        <div className={styles.idRevealCard}>
+                                            {revealedIdNumber ? (
+                                                <span className={styles.revealedIdNumber}>
+                                                    {revealedIdNumber}
+                                                </span>
+                                            ) : (
+                                                <button
+                                                    className={styles.revealIdBtn}
+                                                    onClick={revealIdNumber}
+                                                    disabled={revealingIdNumber}
+                                                >
+                                                    {revealingIdNumber ? "Revealing…" : "Reveal ID number"}
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>}
 
                                     {/* University applications */}
                                     <div className={styles.modalSection}>

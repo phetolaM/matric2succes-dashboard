@@ -8,7 +8,7 @@ import { createSession } from "../../../lib/auth/session";
 export async function POST(request) {
     try {
         const body = await request.json();
-        let { email, password } = body || {};
+        let { email, password, adminName } = body || {};
 
         if (!email || !password) {
             return NextResponse.json(
@@ -22,7 +22,7 @@ export async function POST(request) {
         password = String(password).trim();
 
         const conn = await getDbConnection(DATABASES.ADMIN);
-        console.log("Login attempt for:", email);
+        console.log("Login attempt for:",adminName & email);
 
         // Find by email, then compare hashed password
         const AdminCredential = getAdminCredentialModel(conn);
@@ -33,6 +33,7 @@ export async function POST(request) {
                 console.log("credential found");
                 const { token, maxAge } = createSession({
                     sub: admin._id,
+                    adminName: admin.adminName,
                     email: admin.email,
                     role: admin.role || "admin",
                 });

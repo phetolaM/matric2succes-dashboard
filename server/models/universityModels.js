@@ -14,7 +14,7 @@ const universitySchema = new mongoose.Schema({
     title: { type: String, required: true },
     subtitle: { type: String, required: true },
     image: { type: String },
-    history: { type: String }, // Kept for backward compatibility with existing data
+   
     officialLink: { type: String },
     gallery: [String], // Kept for backward compatibility with existing data
     prospectus: [

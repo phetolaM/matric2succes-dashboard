@@ -64,7 +64,7 @@ export const updateUniversity = async (req, res) => {
         const updatedData = {
             title,
             subtitle,
-            history,
+          
             officialLink,
             isApplicationOpen: isApplicationOpen === "true",
             contact: {

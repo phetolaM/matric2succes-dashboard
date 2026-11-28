@@ -2,61 +2,294 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useEffect, Suspense } from "react";
-import { FiArrowLeft } from "react-icons/fi";
-import DynamicCourseForm from "@/app/components/DynamicCourseForm";
-import { getUniversitySchema } from "@/lib/university-schemas";
-import styles from "../../shared.module.css";
+import { FiArrowLeft, FiPlus, FiTrash2, FiX } from "react-icons/fi";
 
-const UNIVERSITY_CODE = "smu";
+
+import styles from "../../shared.module.css";
+import formStyles from "../SMUForm.module.css";
+import {
+    UNIVERSITY_CODE, UNIVERSITY_NAME, FACULTY_OPTIONS,
+    DURATION_OPTIONS, METHOD_OPTIONS, LEVEL_OPTIONS, LANGUAGE_RULE_OPTIONS,
+    defaultCourseData, buildCoursePayload, validateCourse,
+    emptyAdditionalSubjects, emptyGroup, emptyRequirement,
+    formatLabel, availableSubjectsForAnd, availableSubjectsForGroupOption,
+     normalizeCourse,   //<- add this line in the EDIT page only
+} from "../SMUCourseNormalizer";
+
+
 
 function EditCourseSMUContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const courseId = searchParams.get("id");
 
-    const schema = getUniversitySchema(UNIVERSITY_CODE);
-    const [course, setCourse] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
     const [isLoadingCourse, setIsLoadingCourse] = useState(true);
     const [error, setError] = useState("");
+    const [errors, setErrors] = useState({});
+    const [subjects, setSubjects] = useState([]);
+    const [languageSubjects, setLanguageSubjects] = useState([]);
+    const [careerDraft, setCareerDraft] = useState("");
+    const [noteDraft, setNoteDraft] = useState("");
+   
+
+  const [formData, setFormData] = useState(() => defaultCourseData());
 
     useEffect(() => {
-        if (courseId) {
-            fetchCourse();
-        }
+        const fetchSubjects = async () => {
+            try {
+                const res = await fetch("/api/subjects");
+                if (!res.ok) throw new Error("Failed to fetch subjects");
+                const data = await res.json();
+                const sorted = (data || []).sort((a, b) =>
+                    a.name.localeCompare(b.name),
+                );
+                setSubjects(sorted);
+                setLanguageSubjects(
+                    sorted.filter((s) => s.isLanguage === true),
+                );
+            } catch (err) {
+                console.error("Failed to fetch subjects:", err);
+            }
+        };
+        fetchSubjects();
+    }, []);
+
+    useEffect(() => {
+        if (!courseId) return;
+        const fetchCourse = async () => {
+            try {
+                setIsLoadingCourse(true);
+                const res = await fetch(
+                    `/api/course-collections/${UNIVERSITY_CODE}?courseId=${courseId}`,
+                );
+                if (!res.ok) throw new Error("Course not found");
+                const data = await res.json();
+               setFormData(normalizeCourse(data));
+            } catch (err) {
+                console.error("Failed to fetch course:", err);
+                setError(err?.message || "Failed to load course");
+            } finally {
+                setIsLoadingCourse(false);
+            }
+        };
+        fetchCourse();
     }, [courseId]);
 
-    const fetchCourse = async () => {
-        try {
-            setIsLoadingCourse(true);
-            const res = await fetch(
-                `/api/course-collections/${UNIVERSITY_CODE}?courseId=${courseId}`,
-            );
-            if (!res.ok) throw new Error("Course not found");
-            const data = await res.json();
-            setCourse(data);
-        } catch (err) {
-            console.error("Failed to fetch course:", err);
-            setError(err?.message || "Failed to load course");
-        } finally {
-            setIsLoadingCourse(false);
-        }
+    const update = (field, value) => {
+        setFormData((prev) => ({ ...prev, [field]: value }));
+        if (errors[field]) setErrors((prev) => ({ ...prev, [field]: null }));
     };
 
-    const handleSubmit = async (formData) => {
+  
+    // Career & Notes
+    const addCareer = () => {
+        const t = careerDraft.trim();
+        if (!t) return;
+        update("careerChoices", [...formData.careerChoices, t]);
+        setCareerDraft("");
+    };
+    const removeCareer = (i) =>
+        update(
+            "careerChoices",
+            formData.careerChoices.filter((_, j) => j !== i),
+        );
+    const addNote = () => {
+        const t = noteDraft.trim();
+        if (!t) return;
+        update("notes", [...formData.notes, t]);
+        setNoteDraft("");
+    };
+    const removeNote = (i) =>
+        update(
+            "notes",
+            formData.notes.filter((_, j) => j !== i),
+        );
+
+    // Language
+    const addLangReq = () =>
+        update("secondLanguageRequirements", [
+            ...formData.secondLanguageRequirements,
+            { kind: "Second Language", subjectId: "", percentage: "" }, // kind is hardcoded to Second Language here
+        ]);
+    const updateLangReq = (i, key, value) =>
+        update(
+            "secondLanguageRequirements",
+            formData.secondLanguageRequirements.map((item, j) =>
+                j === i ? { ...item, [key]: value } : item,
+            ),
+        );
+    const removeLangReq = (i) =>
+        update(
+            "secondLanguageRequirements",
+            formData.secondLanguageRequirements.filter((_, j) => j !== i),
+        );
+
+    // Subject AND
+    const addSubjectReq = () =>
+        update("subjectRequirements", [
+            ...formData.subjectRequirements,
+            emptyRequirement(),
+        ]);
+    const updateSubjectReq = (i, key, value) =>
+        update(
+            "subjectRequirements",
+            formData.subjectRequirements.map((item, j) =>
+                j === i ? { ...item, [key]: value } : item,
+            ),
+        );
+    const removeSubjectReq = (i) =>
+        update(
+            "subjectRequirements",
+            formData.subjectRequirements.filter((_, j) => j !== i),
+        );
+
+    // OR Groups
+    const addGroup = () =>
+        update("subjectRequirementGroups", [
+            ...formData.subjectRequirementGroups,
+            emptyGroup(),
+        ]);
+    const removeGroup = (gIdx) =>
+        update(
+            "subjectRequirementGroups",
+            formData.subjectRequirementGroups.filter((_, i) => i !== gIdx),
+        );
+    const updateGroup = (gIdx, key, value) =>
+        update(
+            "subjectRequirementGroups",
+            formData.subjectRequirementGroups.map((g, i) =>
+                i === gIdx ? { ...g, [key]: value } : g,
+            ),
+        );
+    const addGroupOption = (gIdx) =>
+        update(
+            "subjectRequirementGroups",
+            formData.subjectRequirementGroups.map((g, i) =>
+                i === gIdx
+                    ? { ...g, options: [...g.options, emptyRequirement()] }
+                    : g,
+            ),
+        );
+    const updateGroupOption = (gIdx, iIdx, key, value) =>
+        update(
+            "subjectRequirementGroups",
+            formData.subjectRequirementGroups.map((g, i) =>
+                i === gIdx
+                    ? {
+                          ...g,
+                          options: g.options.map((o, j) =>
+                              j === iIdx ? { ...o, [key]: value } : o,
+                          ),
+                      }
+                    : g,
+            ),
+        );
+    const removeGroupOption = (gIdx, iIdx) =>
+        update(
+            "subjectRequirementGroups",
+            formData.subjectRequirementGroups.map((g, i) =>
+                i === gIdx
+                    ? { ...g, options: g.options.filter((_, j) => j !== iIdx) }
+                    : g,
+            ),
+        );
+
+    const toggleGroupTail = (gIdx) =>
+        update(
+            "subjectRequirementGroups",
+            formData.subjectRequirementGroups.map((g, i) =>
+                i === gIdx
+                    ? {
+                          ...g,
+                          additionalSubjects: g.additionalSubjects
+                              ? null
+                              : emptyAdditionalSubjects(),
+                      }
+                    : g,
+            ),
+        );
+    const updateGroupTail = (gIdx, key, value) =>
+        update(
+            "subjectRequirementGroups",
+            formData.subjectRequirementGroups.map((g, i) =>
+                i === gIdx
+                    ? {
+                          ...g,
+                          additionalSubjects: {
+                              ...g.additionalSubjects,
+                              [key]: value,
+                          },
+                      }
+                    : g,
+            ),
+        );
+
+    // Standalone Additional Subjects
+    const addAdditionalReq = () =>
+        update("additionalSubjectsRequirement", emptyAdditionalSubjects());
+    const updateAdditionalReq = (key, value) =>
+        update("additionalSubjectsRequirement", {
+            ...formData.additionalSubjectsRequirement,
+            [key]: value,
+        });
+      const removeAdditionalReq = () =>
+        update("additionalSubjectsRequirement", { __removed: true });
+
+    // Streams
+    const updateExtendedAps = (key, value) =>
+        update("extendedStream", {
+            ...formData.extendedStream,
+            aps: { ...formData.extendedStream.aps, [key]: value },
+        });
+    const updateExtendedField = (key, value) =>
+        update("extendedStream", { ...formData.extendedStream, [key]: value });
+    const toggleExtendedActive = () =>
+        update("extendedStream", {
+            ...formData.extendedStream,
+            active: !formData.extendedStream.active,
+        });
+
+
+            // Subjects that are already used elsewhere can't be picked again.
+  const getAvailableSubjectsForAnd = (rowIdx, currentId) =>
+    availableSubjectsForAnd(formData, subjects, rowIdx, currentId);
+const getAvailableSubjectsForGroupOption = (gIdx, optIdx, currentId) =>
+    availableSubjectsForGroupOption(formData, subjects, gIdx, optIdx, currentId);
+
+  const validate = () => {
+    const e = validateCourse(formData);
+    setErrors(e);
+    return Object.keys(e).length === 0;
+};
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        if (!validate()) return;
+        if (!courseId) {
+            setError("Course ID is missing. Please reload the page.");
+            return;
+        }
         try {
             setIsLoading(true);
             setError("");
+          const cleanData = buildCoursePayload(formData, { isEdit: true });
             const res = await fetch(
                 `/api/course-collections/${UNIVERSITY_CODE}/${courseId}`,
                 {
                     method: "PUT",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(formData),
+                    body: JSON.stringify(cleanData),
                 },
             );
-
-            if (!res.ok) throw new Error("Failed to update course");
+            if (!res.ok) {
+                const apiError = await res.json().catch(() => ({}));
+                throw new Error(
+                    apiError?.message ||
+                        `API Error: ${res.status} ${res.statusText}`,
+                );
+            }
             router.push(`/admin/course-collection/${UNIVERSITY_CODE}`);
         } catch (err) {
             console.error("Failed:", err);
@@ -65,36 +298,53 @@ function EditCourseSMUContent() {
         }
     };
 
+    const handleDeleteCourse = async () => {
+        if (!courseId) return;
+        if (!window.confirm("Delete this course? This cannot be undone."))
+            return;
+        try {
+            setIsDeleting(true);
+            setError("");
+            const res = await fetch(
+                `/api/course-collections/${UNIVERSITY_CODE}/${courseId}`,
+                { method: "DELETE" },
+            );
+            if (!res.ok) {
+                const apiError = await res.json().catch(() => ({}));
+                throw new Error(
+                    apiError?.message ||
+                        `API Error: ${res.status} ${res.statusText}`,
+                );
+            }
+            router.push(`/admin/course-collection/${UNIVERSITY_CODE}`);
+        } catch (err) {
+            console.error("Failed to delete course:", err);
+            setError(err?.message || "Failed to delete course");
+            setIsDeleting(false);
+        }
+    };
+
     if (isLoadingCourse) {
         return (
-            <div className={styles.container}>
+            <div className={`${styles.container} ${formStyles.root}`}>
                 <p>Loading course...</p>
             </div>
         );
     }
 
-    if (!course) {
-        return (
-            <div className={styles.container}>
-                <p className={styles.error}>{error || "Course not found"}</p>
-            </div>
-        );
-    }
-
     return (
-        <div className={styles.container}>
+        <div className={`${styles.container} ${formStyles.root}`}>
             <header className={styles.header}>
                 <button
                     className={styles.backButton}
                     onClick={() => router.back()}
                     type="button"
                 >
-                    <FiArrowLeft />
-                    Back
+                    <FiArrowLeft /> Back
                 </button>
                 <div>
                     <p className={styles.label}>Edit Course</p>
-                    <h1 className={styles.title}>{schema.displayName}</h1>
+                    <h1 className={styles.title}>{UNIVERSITY_NAME}</h1>
                 </div>
             </header>
 
@@ -104,12 +354,783 @@ function EditCourseSMUContent() {
                 </div>
             )}
 
-            <DynamicCourseForm
-                schema={schema}
-                onSubmit={handleSubmit}
-                isLoading={isLoading}
-                initialData={course}
-            />
+            <form onSubmit={handleSubmit} className={formStyles.form}>
+                {/* BASIC */}
+                <div className={formStyles.section}>
+                    <h2 className={formStyles.sectionTitle}>
+                        Basic Information
+                    </h2>
+                    <div className={formStyles.grid}>
+                        <div
+                            className={`${formStyles.fieldGroup} ${formStyles["fieldGroup--full"]}`}
+                        >
+                            <label className={formStyles.label}>
+                                Course Name{" "}
+                                <span className={formStyles.required}>*</span>
+                            </label>
+                            <input
+                                className={`${formStyles.input} ${errors.courseName ? formStyles.inputError : ""}`}
+                                value={formData.courseName}
+                                onChange={(e) =>
+                                    update("courseName", e.target.value)
+                                }
+                                disabled={isLoading}
+                            />
+                            {errors.courseName && (
+                                <p className={formStyles.error}>
+                                    {errors.courseName}
+                                </p>
+                            )}
+                        </div>
+                        <div className={formStyles.fieldGroup}>
+                            <label className={formStyles.label}>
+                                Course Code{" "}
+                                <span className={formStyles.required}>*</span>
+                            </label>
+                            <input
+                                className={`${formStyles.input} ${errors.courseCode ? formStyles.inputError : ""}`}
+                                value={formData.courseCode}
+                                onChange={(e) =>
+                                    update("courseCode", e.target.value)
+                                }
+                                disabled={isLoading}
+                            />
+                            {errors.courseCode && (
+                                <p className={formStyles.error}>
+                                    {errors.courseCode}
+                                </p>
+                            )}
+                        </div>
+                        <div className={formStyles.fieldGroup}>
+                            <label className={formStyles.label}>Majoring</label>
+                            <input
+                                className={formStyles.input}
+                                value={formData.majoring}
+                                onChange={(e) =>
+                                    update("majoring", e.target.value)
+                                }
+                                disabled={isLoading}
+                            />
+                        </div>
+                        <div className={formStyles.fieldGroup}>
+                            <label className={formStyles.label}>Duration</label>
+                            <select
+                                className={formStyles.input}
+                                value={formData.duration}
+                                onChange={(e) =>
+                                    update("duration", e.target.value)
+                                }
+                                disabled={isLoading}
+                            >
+                                <option value="">Select duration...</option>
+                                {DURATION_OPTIONS.map((d) => (
+                                    <option key={d} value={d}>
+                                        {d}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                        <div className={formStyles.fieldGroup}>
+                            <label className={formStyles.label}>
+                                Method of Study
+                            </label>
+                            <select
+                                className={formStyles.input}
+                                value={formData.methodOfStudy}
+                                onChange={(e) =>
+                                    update("methodOfStudy", e.target.value)
+                                }
+                                disabled={isLoading}
+                            >
+                                {METHOD_OPTIONS.map((m) => (
+                                    <option key={m} value={m}>
+                                        {m}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                        <div className={formStyles.fieldGroup}>
+                            <label className={formStyles.label}>Faculty</label>
+<select
+    className={formStyles.input}
+    value={formData.faculty || ""}
+    onChange={(e) => update("faculty", e.target.value)}
+    disabled={isLoading}
+>
+    <option value="">-- select faculty --</option>
+    {FACULTY_OPTIONS.map((f) => (
+        <option key={f} value={f}>
+            {formatLabel(f)}
+        </option>
+    ))}
+</select>
+                        </div>
+                        <div className={formStyles.fieldGroup}>
+                            <label className={formStyles.label}>
+                                Qualification Level
+                            </label>
+                            <select
+                                className={formStyles.input}
+                                value={formData.qualificationLevel}
+                                onChange={(e) =>
+                                    update("qualificationLevel", e.target.value)
+                                }
+                                disabled={isLoading}
+                            >
+                                <option value="">Select level...</option>
+                                {LEVEL_OPTIONS.map((l) => (
+                                    <option key={l} value={l}>
+                                        {l}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
+
+
+                </div>
+
+                {/* MAIN APS */}
+                <div className={formStyles.section}>
+                    <h2 className={formStyles.sectionTitle}>
+                        Main Stream APS Requirements
+                    </h2>
+                    <div className={formStyles.grid}>
+                        {[
+                            ["apsRequirement", "General APS"],
+                           
+                        ].map(([field, label]) => (
+                            <div className={formStyles.fieldGroup} key={field}>
+                                <label className={formStyles.label}>
+                                    {label}
+                                </label>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    className={formStyles.input}
+                                    value={formData[field] ?? ""}
+                                    onChange={(e) =>
+                                        update(field, e.target.value)
+                                    }
+                                    disabled={isLoading}
+                                />
+                            </div>
+                        ))}
+                    </div>
+                </div>
+
+                               {/* LANGUAGE */}
+                <div className={formStyles.section}>
+                    <h2 className={formStyles.sectionTitle}>Language Requirements</h2>
+                    
+                    {/* Home Language */}
+                    <div className={formStyles.inlineRow}>
+                        <span className={formStyles.inlineLabel}>Home Language</span>
+                        <select 
+                            className={formStyles.input} 
+                            value={formData.homeLanguageRequirement.subjectId} 
+                            onChange={(e) => update("homeLanguageRequirement", { ...formData.homeLanguageRequirement, subjectId: e.target.value })} 
+                            disabled={isLoading}
+                        >
+                            <option value="">Not required</option>
+                            <option value="remaining-language">Any remaining language</option>
+                            {languageSubjects.map((s) => <option key={s._id} value={s._id}>{s.name}</option>)}
+                        </select>
+                        <input 
+                            type="number" min="0" max="100" placeholder="Minimum %" 
+                            className={formStyles.input} 
+                            value={formData.homeLanguageRequirement.percentage ?? ""} 
+                            onChange={(e) => update("homeLanguageRequirement", { ...formData.homeLanguageRequirement, percentage: e.target.value })} 
+                            disabled={isLoading} 
+                        />
+                    </div>
+
+                    {/* Additional Language (First Additional) */}
+                    <div className={formStyles.inlineRow}>
+                        <span className={formStyles.inlineLabel}>Additional Language</span>
+                        <select 
+                            className={formStyles.input} 
+                            value={formData.additionalLanguageRequirement.subjectId} 
+                            onChange={(e) => update("additionalLanguageRequirement", { ...formData.additionalLanguageRequirement, subjectId: e.target.value })} 
+                            disabled={isLoading}
+                        >
+                            <option value="">Not required</option>
+                            <option value="remaining-language">Any remaining language</option>
+                            {languageSubjects.map((s) => <option key={s._id} value={s._id}>{s.name}</option>)}
+                        </select>
+                        <input 
+                            type="number" min="0" max="100" placeholder="Minimum %" 
+                            className={formStyles.input} 
+                            value={formData.additionalLanguageRequirement.percentage ?? ""} 
+                            onChange={(e) => update("additionalLanguageRequirement", { ...formData.additionalLanguageRequirement, percentage: e.target.value })} 
+                            disabled={isLoading} 
+                        />
+                    </div>
+                    
+                    {/* Other Second Language requirements */}
+                    <h3 className={formStyles.subsectionTitle}>Second Language Requirements</h3>
+                    <p className={formStyles.sectionHint}>e.g. “50% for any other Second Language”</p>
+                    <div className={formStyles.arrayField}>
+                        {formData.secondLanguageRequirements.map((lr, idx) => (
+                            <div key={idx} className={formStyles.ruleCard}>
+                                <div className={formStyles.ruleCardHeader}>
+                                    <span className={formStyles.ruleCardTitle}>Second Language #{idx + 1}</span>
+                                    <button type="button" className={formStyles.removeBtn} onClick={() => removeLangReq(idx)} disabled={isLoading}><FiX /></button>
+                                </div>
+                                <div className={formStyles.inlineRow}>
+                                    <span className={formStyles.inlineLabel} style={{ minWidth: '100px' }}>Any Second Language</span>
+                                    <input 
+                                        type="number" min="0" max="100" placeholder="Minimum %" 
+                                        className={formStyles.input} 
+                                        value={lr.percentage ?? ""} 
+                                        onChange={(e) => updateLangReq(idx, "percentage", e.target.value)} 
+                                        disabled={isLoading} 
+                                    />
+                                </div>
+                            </div>
+                        ))}
+                        <button type="button" className={formStyles.addBtn} onClick={addLangReq} disabled={isLoading}>
+                            <FiPlus /> Add Second Language requirement
+                        </button>
+                    </div>
+                </div>
+
+                {/* CAREER & NOTES */}
+                <div className={formStyles.section}>
+                    <h2 className={formStyles.sectionTitle}>Career Choices</h2>
+                    <div className={formStyles.arrayField}>
+                        {formData.careerChoices.map((c, i) => (
+                            <div key={i} className={formStyles.arrayItem}>
+                                <div className={formStyles.arrayValue}>{c}</div>
+                                <button
+                                    type="button"
+                                    className={formStyles.removeBtn}
+                                    onClick={() => removeCareer(i)}
+                                    disabled={isLoading}
+                                >
+                                    <FiX />
+                                </button>
+                            </div>
+                        ))}
+                        <div className={formStyles.arrayItem}>
+                            <input
+                                className={formStyles.input}
+                                value={careerDraft}
+                                onChange={(e) => setCareerDraft(e.target.value)}
+                                placeholder="Career option"
+                                disabled={isLoading}
+                            />
+                            <button
+                                type="button"
+                                className={formStyles.addBtn}
+                                onClick={addCareer}
+                                disabled={isLoading || !careerDraft.trim()}
+                            >
+                                <FiPlus /> Add
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div className={formStyles.section}>
+                    <h2 className={formStyles.sectionTitle}>Notes</h2>
+                    <div className={formStyles.arrayField}>
+                        {formData.notes.map((n, i) => (
+                            <div key={i} className={formStyles.arrayItem}>
+                                <div className={formStyles.arrayValue}>{n}</div>
+                                <button
+                                    type="button"
+                                    className={formStyles.removeBtn}
+                                    onClick={() => removeNote(i)}
+                                    disabled={isLoading}
+                                >
+                                    <FiX />
+                                </button>
+                            </div>
+                        ))}
+                        <div className={formStyles.arrayItem}>
+                            <input
+                                className={formStyles.input}
+                                value={noteDraft}
+                                onChange={(e) => setNoteDraft(e.target.value)}
+                                placeholder="- Bullet point"
+                                disabled={isLoading}
+                            />
+                            <button
+                                type="button"
+                                className={formStyles.addBtn}
+                                onClick={addNote}
+                                disabled={isLoading || !noteDraft.trim()}
+                            >
+                                <FiPlus /> Add Note
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                {/* SUBJECT AND */}
+                <div className={formStyles.section}>
+                    <h2 className={formStyles.sectionTitle}>
+                        Subject Requirements (AND logic)
+                    </h2>
+                    <div className={formStyles.arrayField}>
+                        {formData.subjectRequirements.map((req, i) => (
+                            <div key={i} className={formStyles.arrayItem}>
+                                <select
+                                    className={formStyles.input}
+                                    value={req.subjectId}
+                                    onChange={(e) =>
+                                        updateSubjectReq(
+                                            i,
+                                            "subjectId",
+                                            e.target.value,
+                                        )
+                                    }
+                                    disabled={isLoading}
+                                >
+                                    <option value="">
+                                        -- select subject --
+                                    </option>
+                                    <option value="remaining-subject">
+                                        Any remaining subject
+                                    </option>
+                                   {getAvailableSubjectsForAnd(i, req.subjectId).map((s) => (
+    <option key={s._id} value={s._id}>
+        {s.name}
+    </option>
+))}
+                                </select>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    placeholder="%"
+                                    className={formStyles.input}
+                                    style={{ maxWidth: 110 }}
+                                    value={req.percentage}
+                                    onChange={(e) =>
+                                        updateSubjectReq(
+                                            i,
+                                            "percentage",
+                                            e.target.value,
+                                        )
+                                    }
+                                    disabled={isLoading}
+                                />
+                                <button
+                                    type="button"
+                                    className={formStyles.removeBtn}
+                                    onClick={() => removeSubjectReq(i)}
+                                    disabled={isLoading}
+                                >
+                                    <FiX />
+                                </button>
+                            </div>
+                        ))}
+                        <button
+                            type="button"
+                            className={formStyles.addBtn}
+                            onClick={addSubjectReq}
+                            disabled={isLoading}
+                        >
+                            <FiPlus /> Add Subject Requirement
+                        </button>
+                    </div>
+                </div>
+
+                {/* SUBJECT OR GROUPS */}
+                <div className={formStyles.section}>
+                    <h2 className={formStyles.sectionTitle}>
+                        Subject Requirement Groups (OR logic)
+                    </h2>
+                    {formData.subjectRequirementGroups.map((group, gIdx) => (
+                        <div key={gIdx} className={formStyles.orGroupCard}>
+                            <div className={formStyles.ruleCardHeader}>
+                                <span className={formStyles.orGroupTitle}>
+                                    Group #{gIdx + 1}
+                                </span>
+                                <div
+                                    className={formStyles.inlineRow}
+                                    style={{ margin: 0 }}
+                                >
+                                    <span className={formStyles.inlineLabel}>
+                                        Pick
+                                    </span>
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        max={group.options.length || 1}
+                                        className={formStyles.input}
+                                        style={{ maxWidth: 80 }}
+                                        value={group.pick}
+                                        onChange={(e) =>
+                                            updateGroup(
+                                                gIdx,
+                                                "pick",
+                                                e.target.value,
+                                            )
+                                        }
+                                        disabled={isLoading}
+                                    />
+                                    <span>of {group.options.length}</span>
+                                </div>
+                            </div>
+                            <div className={formStyles.arrayField}>
+                                {group.options.map((item, iIdx) => (
+                                    <div
+                                        key={iIdx}
+                                        className={formStyles.arrayItem}
+                                    >
+                                        <select
+                                            className={formStyles.input}
+                                            value={item.subjectId}
+                                            onChange={(e) =>
+                                                updateGroupOption(
+                                                    gIdx,
+                                                    iIdx,
+                                                    "subjectId",
+                                                    e.target.value,
+                                                )
+                                            }
+                                            disabled={isLoading}
+                                        >
+                                            <option value="">
+                                                -- select subject --
+                                            </option>
+                                            <option value="remaining-subject">
+                                                Any remaining subject
+                                            </option>
+                                            {getAvailableSubjectsForGroupOption(gIdx, iIdx, item.subjectId).map((s) => (
+    <option key={s._id} value={s._id}>
+        {s.name}
+    </option>
+))}
+                                        </select>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            max="100"
+                                            placeholder="%"
+                                            className={formStyles.input}
+                                            style={{ maxWidth: 110 }}
+                                            value={item.percentage}
+                                            onChange={(e) =>
+                                                updateGroupOption(
+                                                    gIdx,
+                                                    iIdx,
+                                                    "percentage",
+                                                    e.target.value,
+                                                )
+                                            }
+                                            disabled={isLoading}
+                                        />
+                                        <button
+                                            type="button"
+                                            className={formStyles.removeBtn}
+                                            onClick={() =>
+                                                removeGroupOption(gIdx, iIdx)
+                                            }
+                                            disabled={isLoading}
+                                        >
+                                            <FiX />
+                                        </button>
+                                    </div>
+                                ))}
+                                <button
+                                    type="button"
+                                    className={formStyles.addBtn}
+                                    onClick={() => addGroupOption(gIdx)}
+                                    disabled={isLoading}
+                                >
+                                    <FiPlus /> Add option
+                                </button>
+                            </div>
+                            {group.additionalSubjects ? (
+                                <div className={formStyles.ruleCard}>
+                                    <div className={formStyles.ruleCardHeader}>
+                                        <span
+                                            className={formStyles.ruleCardTitle}
+                                        >
+                                            Tail: additional subjects
+                                        </span>
+                                        <button
+                                            type="button"
+                                            className={formStyles.removeBtn}
+                                            onClick={() =>
+                                                toggleGroupTail(gIdx)
+                                            }
+                                            disabled={isLoading}
+                                        >
+                                            <FiX />
+                                        </button>
+                                    </div>
+                                    <div className={formStyles.grid}>
+                                        <div className={formStyles.fieldGroup}>
+                                            <label className={formStyles.label}>
+                                                Number
+                                            </label>
+                                            <input
+                                                type="number"
+                                                min="1"
+                                                className={formStyles.input}
+                                                value={
+                                                    group.additionalSubjects
+                                                        .count ?? ""
+                                                }
+                                                onChange={(e) =>
+                                                    updateGroupTail(
+                                                        gIdx,
+                                                        "count",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                disabled={isLoading}
+                                            />
+                                        </div>
+                                        <div className={formStyles.fieldGroup}>
+                                            <label className={formStyles.label}>
+                                                Total points
+                                            </label>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                className={formStyles.input}
+                                                value={
+                                                    group.additionalSubjects
+                                                        .totalPoints ?? ""
+                                                }
+                                                onChange={(e) =>
+                                                    updateGroupTail(
+                                                        gIdx,
+                                                        "totalPoints",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                disabled={isLoading}
+                                            />
+                                        </div>
+                                    </div>
+                                    <label
+                                        className={formStyles.checkboxLabel}
+                                        style={{ marginTop: "0.5rem" }}
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            checked={
+                                                !!group.additionalSubjects
+                                                    .includeLO
+                                            }
+                                            onChange={(e) =>
+                                                updateGroupTail(
+                                                    gIdx,
+                                                    "includeLO",
+                                                    e.target.checked,
+                                                )
+                                            }
+                                            disabled={isLoading}
+                                        />{" "}
+                                        Life Orientation counts
+                                    </label>
+                                </div>
+                            ) : (
+                                <button
+                                    type="button"
+                                    className={formStyles.addBtn}
+                                    onClick={() => toggleGroupTail(gIdx)}
+                                    disabled={isLoading}
+                                >
+                                    <FiPlus /> Attach “additional subjects” tail
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                className={formStyles.removeBtn}
+                                onClick={() => removeGroup(gIdx)}
+                                disabled={isLoading}
+                                style={{ marginTop: "0.5rem" }}
+                            >
+                                <FiX /> Remove Group
+                            </button>
+                        </div>
+                    ))}
+                    <button
+                        type="button"
+                        className={formStyles.addBtn}
+                        onClick={addGroup}
+                        disabled={isLoading}
+                    >
+                        <FiPlus /> Add Subject Group
+                    </button>
+                </div>
+
+                {/* STANDALONE ADDITIONAL SUBJECTS */}
+                <div className={formStyles.section}>
+                    <h2 className={formStyles.sectionTitle}>
+                        Additional Subjects (mandatory)
+                    </h2>
+                  {formData.additionalSubjectsRequirement &&
+!formData.additionalSubjectsRequirement.__removed ? (
+                        <div className={formStyles.ruleCard}>
+                            <div className={formStyles.grid}>
+                                <div className={formStyles.fieldGroup}>
+                                    <label className={formStyles.label}>
+                                        Number of subjects
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        className={formStyles.input}
+                                        value={
+                                            formData
+                                                .additionalSubjectsRequirement
+                                                .count ?? ""
+                                        }
+                                        onChange={(e) =>
+                                            updateAdditionalReq(
+                                                "count",
+                                                e.target.value,
+                                            )
+                                        }
+                                        disabled={isLoading}
+                                    />
+                                </div>
+                                <div className={formStyles.fieldGroup}>
+                                    <label className={formStyles.label}>
+                                        Total points required
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        className={formStyles.input}
+                                        value={
+                                            formData
+                                                .additionalSubjectsRequirement
+                                                .totalPoints ?? ""
+                                        }
+                                        onChange={(e) =>
+                                            updateAdditionalReq(
+                                                "totalPoints",
+                                                e.target.value,
+                                            )
+                                        }
+                                        disabled={isLoading}
+                                    />
+                                </div>
+                                <div className={formStyles.fieldGroup}>
+                                    <label className={formStyles.label}>
+                                        Minimum % per subject
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        className={formStyles.input}
+                                        value={
+                                            formData
+                                                .additionalSubjectsRequirement
+                                                .minPercentage ?? ""
+                                        }
+                                        onChange={(e) =>
+                                            updateAdditionalReq(
+                                                "minPercentage",
+                                                e.target.value,
+                                            )
+                                        }
+                                        disabled={isLoading}
+                                    />
+                                </div>
+                                <div className={formStyles.fieldGroup}>
+                                    <label className={formStyles.label}>
+                                        Language rule
+                                    </label>
+                                    <select
+                                        className={formStyles.input}
+                                        value={
+                                            formData
+                                                .additionalSubjectsRequirement
+                                                .languageRule
+                                        }
+                                        onChange={(e) =>
+                                            updateAdditionalReq(
+                                                "languageRule",
+                                                e.target.value,
+                                            )
+                                        }
+                                        disabled={isLoading}
+                                    >
+                                        {LANGUAGE_RULE_OPTIONS.map((o) => (
+                                            <option
+                                                key={o.value}
+                                                value={o.value}
+                                            >
+                                                {o.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            </div>
+                            <label
+                                className={formStyles.checkboxLabel}
+                                style={{ marginTop: "0.5rem" }}
+                            >
+                                <input
+                                    type="checkbox"
+                                    checked={
+                                        !!formData.additionalSubjectsRequirement
+                                            .includeLO
+                                    }
+                                    onChange={(e) =>
+                                        updateAdditionalReq(
+                                            "includeLO",
+                                            e.target.checked,
+                                        )
+                                    }
+                                    disabled={isLoading}
+                                />{" "}
+                                Life Orientation counts
+                            </label>
+                            <button
+                                type="button"
+                                className={formStyles.removeBtn}
+                                onClick={removeAdditionalReq}
+                                disabled={isLoading}
+                                style={{ marginTop: "0.75rem" }}
+                            >
+                                <FiX /> Remove requirement
+                            </button>
+                        </div>
+                    ) : (
+                        <button
+                            type="button"
+                            className={formStyles.addBtn}
+                            onClick={addAdditionalReq}
+                            disabled={isLoading}
+                        >
+                            <FiPlus /> Add additional subjects requirement
+                        </button>
+                    )}
+                </div>
+
+               
+
+                <div className={formStyles.actions}>
+                    <button
+                        type="button"
+                        className={formStyles.deleteBtn}
+                        onClick={handleDeleteCourse}
+                        disabled={isLoading || isDeleting}
+                    >
+                        <FiTrash2 />{" "}
+                        {isDeleting ? "Deleting..." : "Delete Course"}
+                    </button>
+                    <button
+                        type="submit"
+                        className={formStyles.submitBtn}
+                        disabled={isLoading || isDeleting}
+                    >
+                        {isLoading ? "Updating..." : "Update Course"}
+                    </button>
+                </div>
+            </form>
         </div>
     );
 }

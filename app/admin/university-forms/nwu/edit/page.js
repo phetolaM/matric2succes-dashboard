@@ -47,7 +47,7 @@ const languageOperatorOptions = ["both", "either"];
 
 const emptyGroupItem = () => ({ subjectId: "", percentage: "" });
 
-function EditCourseDUTContent() {
+function EditCourseNWUContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const courseId = searchParams.get("id");
@@ -1745,7 +1745,7 @@ function EditCourseDUTContent() {
     );
 }
 
-export default function EditCourseDUTPage() {
+export default function EditCourseNWUPage() {
     return (
         <Suspense
             fallback={
@@ -1754,7 +1754,7 @@ export default function EditCourseDUTPage() {
                 </div>
             }
         >
-            <EditCourseDUTContent />
+            <EditCourseNWUContent />
         </Suspense>
     );
 }

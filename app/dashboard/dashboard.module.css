@@ -1,76 +1,154 @@
-.container {
+/* ------------------------------------------------------------------
+   Admin dashboard home (desktop only)
+   Header + green hero + grouped section cards. Each group has its own
+   soft tone so sections are easy to tell apart at a glance.
+------------------------------------------------------------------- */
+
+.page {
+    --ink: #111827;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --line-strong: #d1d5db;
+    --bg: #f3f5f4;
+    --surface: #ffffff;
+    --soft: #f8faf9;
+    --accent: #00563b;
+    --accent-dark: #003f2c;
+    --danger: #b42318;
     min-height: 100vh;
-    background-color: #f4f7f6; /* Light grey-green tint for a professional look */
+    color: var(--ink);
+    background: var(--bg);
     font-family:
         "Inter",
         -apple-system,
+        "Segoe UI",
         sans-serif;
-    color: #333;
 }
 
-/* Header Styles */
+/* ---------- Header ---------- */
+
 .header {
-    background-color: #00563b;
-    color: white;
-    padding: 1rem 2rem;
     position: sticky;
     top: 0;
     z-index: 100;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    background: rgba(255, 255, 255, 0.92);
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(8px);
 }
 
-.headerContent {
-    max-width: 1200px;
-    margin: 0 auto;
+.headerInner {
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
+    padding: 14px 40px;
 }
 
-.headerTitle {
-    font-size: 1.5rem;
-    font-weight: 700;
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.brandMark {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    font-size: 20px;
+    color: #ffffff;
+    background: linear-gradient(135deg, #00563b 0%, #007850 100%);
+    border-radius: 12px;
+    box-shadow: 0 4px 10px rgba(0, 86, 59, 0.25);
+}
+
+.brandText h1 {
     margin: 0;
-    letter-spacing: -0.5px;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.2px;
 }
 
-.headerSubtitle {
-    font-size: 0.8rem;
-    opacity: 0.8;
+.brandText span {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    letter-spacing: 1px;
+    color: var(--muted);
+}
+
+.headerRight {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.adminChip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 14px 0 8px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ink);
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+}
+
+.adminAvatar {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    font-size: 14px;
+    color: var(--accent);
+    background: #e3efe9;
+    border-radius: 50%;
 }
 
 .logoutButton {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    color: white;
-    padding: 0.5rem 1rem;
-    border-radius: 6px;
+    gap: 8px;
+    height: 40px;
+    padding: 0 16px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
     cursor: pointer;
-    transition: all 0.3s ease;
+    transition:
+        color 0.15s ease,
+        background 0.15s ease,
+        border-color 0.15s ease;
 }
 
 .logoutButton:hover {
-    background: #c0392b;
-    border-color: #c0392b;
+    color: var(--danger);
+    background: #fef3f2;
+    border-color: #f5c6c0;
 }
 
-/* Main Content */
+.logoutIcon {
+    font-size: 16px;
+}
+
+/* ---------- Main ---------- */
+
 .main {
-    max-width: 1200px;
-    margin: 2rem auto;
-    padding: 0 2rem;
-    animation: fadeIn 0.8s ease-out;
+    padding: 32px 40px 64px;
+    animation: fadeIn 0.5s ease-out;
 }
 
 @keyframes fadeIn {
     from {
         opacity: 0;
-        transform: translateY(10px);
+        transform: translateY(8px);
     }
     to {
         opacity: 1;
@@ -78,137 +156,371 @@
     }
 }
 
-.welcomeSection {
-    margin-bottom: 2.5rem;
-}
+/* ---------- Hero ---------- */
 
-.welcomeTitle {
-    font-size: 1.8rem;
-    color: #1a1a1a;
-    margin-bottom: 0.5rem;
-}
-
-.welcomeText {
-    color: #666;
-}
-
-/* Grid Layout */
-.cardsGrid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 1.5rem;
-    padding-bottom: 3rem;
-}
-
-/* Individual Card Styles */
-.card {
-    background: white;
-    padding: 1.5rem;
-    border-radius: 12px;
-    border: 1px solid #e0e0e0;
-    cursor: pointer;
+.hero {
     position: relative;
-    transition: all 0.3s cubic-bezier(0.165, 0.84, 0.44, 1);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 40px;
+    align-items: center;
+    padding: 40px 44px;
+    overflow: hidden;
+    color: #ffffff;
+    background: linear-gradient(120deg, #00563b 0%, #007850 100%);
+    border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(0, 86, 59, 0.2);
+}
+
+.hero::before,
+.hero::after {
+    content: "";
+    position: absolute;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.07);
+    pointer-events: none;
+}
+
+.hero::before {
+    top: -120px;
+    right: 120px;
+    width: 320px;
+    height: 320px;
+}
+
+.hero::after {
+    right: -80px;
+    bottom: -140px;
+    width: 300px;
+    height: 300px;
+}
+
+.heroText {
+    position: relative;
+    z-index: 1;
+}
+
+.heroEyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 999px;
+}
+
+.heroText h2 {
+    margin: 0 0 10px;
+    font-size: 34px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.5px;
+}
+
+.heroText p {
+    max-width: 520px;
+    margin: 0 0 26px;
+    font-size: 15.5px;
+    line-height: 1.6;
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.heroButtons {
+    display: flex;
+    gap: 12px;
+}
+
+.heroPrimary,
+.heroGhost {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    height: 46px;
+    padding: 0 20px;
+    font: inherit;
+    font-size: 14.5px;
+    font-weight: 600;
+    border-radius: 11px;
+    cursor: pointer;
+    transition:
+        background 0.15s ease,
+        transform 0.15s ease;
+}
+
+.heroPrimary {
+    color: var(--accent);
+    background: #ffffff;
+    border: 0;
+}
+
+.heroPrimary:hover {
+    background: #f1f7f4;
+    transform: translateY(-1px);
+}
+
+.heroGhost {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.heroGhost:hover {
+    background: rgba(255, 255, 255, 0.22);
+}
+
+.heroCount {
+    display: inline-grid;
+    place-items: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    background: #ffffff;
+    border-radius: 999px;
+}
+
+.heroStats {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: repeat(2, 150px);
+    gap: 14px;
+}
+
+.heroStat {
+    padding: 18px 18px 16px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 14px;
+    backdrop-filter: blur(4px);
+}
+
+.heroStat svg {
+    margin-bottom: 10px;
+    font-size: 20px;
+    opacity: 0.9;
+}
+
+.heroStat strong {
+    display: block;
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.heroStat span {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.8);
+}
+
+/* ---------- Groups ---------- */
+
+.groups {
     display: flex;
     flex-direction: column;
-    overflow: hidden;
+    gap: 36px;
+    margin-top: 40px;
 }
 
-.card:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 10px 20px rgba(0, 86, 59, 0.1);
-    border-color: #00563b;
+.toneGreen {
+    --tone: #00563b;
+    --tone-soft: #e9f3ef;
+}
+
+.toneBlue {
+    --tone: #1d4ed8;
+    --tone-soft: #e8effd;
+}
+
+.toneAmber {
+    --tone: #b45309;
+    --tone-soft: #fdf1e0;
+}
+
+.toneSlate {
+    --tone: #374151;
+    --tone-soft: #eceef1;
+}
+
+.groupHead {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    margin-bottom: 16px;
+}
+
+.groupHead h3 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.groupHead p {
+    flex: 1;
+    margin: 0;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.groupCount {
+    padding: 4px 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--tone);
+    background: var(--tone-soft);
+    border-radius: 999px;
+}
+
+.cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    gap: 20px;
+}
+
+/* ---------- Cards ---------- */
+
+.card {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 20px 22px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+    cursor: pointer;
+    outline: none;
+    transition:
+        transform 0.2s ease,
+        box-shadow 0.2s ease,
+        border-color 0.2s ease;
+}
+
+.card:hover,
+.card:focus-visible {
+    border-color: var(--tone);
+    box-shadow: 0 12px 28px rgba(16, 24, 40, 0.1);
+    transform: translateY(-3px);
+}
+
+.card:focus-visible {
+    box-shadow:
+        0 0 0 3px var(--tone-soft),
+        0 12px 28px rgba(16, 24, 40, 0.1);
+}
+
+.cardActive {
+    border-color: var(--tone);
 }
 
 .cardIcon {
-    font-size: 1.5rem;
-    width: 45px;
-    height: 45px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 10px;
-    margin-bottom: 1.2rem;
     position: relative;
-    background: #f0fdf4; /* Very light green */
-    color: #00563b;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 54px;
+    height: 54px;
+    font-size: 24px;
+    color: var(--tone);
+    background: var(--tone-soft);
+    border-radius: 14px;
+    transition:
+        color 0.2s ease,
+        background 0.2s ease;
 }
 
-/* Card Specific Colors (Optional) */
-/* You can style specific icons differently if you want, 
-   but keeping them consistent with your theme is more professional */
-.adminUsers,
-.courseCollection,
-.courseFinder,
-.apsVisibility,
-.subjects,
-.universities,
-.newsletter,
-.userListDetails,
-.userManagement,
-.emailInbox,
-.applicationAssistance {
-    color: #00563b;
-    background: rgba(0, 86, 59, 0.1);
+.card:hover .cardIcon,
+.card:focus-visible .cardIcon {
+    color: #ffffff;
+    background: var(--tone);
+}
+
+.cardText {
+    flex: 1;
+    min-width: 0;
 }
 
 .cardTitle {
-    font-size: 1.1rem;
-    font-weight: 600;
-    margin-bottom: 0.5rem;
-    color: #1a1a1a;
+    margin: 0 0 4px;
+    font-size: 16px;
+    font-weight: 650;
+    line-height: 1.3;
 }
 
 .cardDescription {
-    font-size: 0.9rem;
-    color: #666;
-    line-height: 1.4;
-    margin-bottom: 1rem;
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: var(--muted);
 }
 
 .cardArrow {
-    margin-top: auto;
-    font-size: 1.2rem;
-    color: #00563b;
-    opacity: 0;
-    transition: all 0.3s ease;
-    transform: translateX(-10px);
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    font-size: 16px;
+    color: var(--muted);
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    transition:
+        color 0.2s ease,
+        background 0.2s ease,
+        border-color 0.2s ease,
+        transform 0.2s ease;
 }
 
-.card:hover .cardArrow {
-    opacity: 1;
-    transform: translateX(0);
+.card:hover .cardArrow,
+.card:focus-visible .cardArrow {
+    color: #ffffff;
+    background: var(--tone);
+    border-color: var(--tone);
+    transform: translateX(2px);
 }
 
-/* Badge for Email Inbox */
+/* Badge on the email card icon */
 .badge {
     position: absolute;
-    top: -5px;
-    right: -5px;
-    background: #e11d48;
-    color: white;
-    font-size: 0.7rem;
+    top: -7px;
+    right: -7px;
+    display: grid;
+    place-items: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    font-size: 11.5px;
     font-weight: 700;
-    min-width: 18px;
-    height: 18px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    border: 2px solid white;
+    color: #ffffff;
+    background: #e11d48;
+    border: 2px solid var(--surface);
+    border-radius: 999px;
 }
 
-/* Responsive */
-@media (max-width: 768px) {
-    .headerContent {
-        flex-direction: column;
-        gap: 1rem;
-        text-align: center;
-    }
-    .cardsGrid {
-        grid-template-columns: 1fr;
-    }
+.logoutButton:focus-visible,
+.heroPrimary:focus-visible,
+.heroGhost:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
     .main {
-        padding: 0 1rem;
+        animation: none;
+    }
+
+    .card,
+    .cardIcon,
+    .cardArrow {
+        transition: none;
     }
 }

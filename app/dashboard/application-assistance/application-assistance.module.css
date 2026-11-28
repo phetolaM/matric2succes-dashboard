@@ -931,6 +931,401 @@
 
 .notesTextarea::placeholder { color: #c8d4df; }
 
+.detailsLinkCard {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--bg-subtle);
+}
+
+.detailsLinkRow {
+    display: flex;
+    gap: 8px;
+}
+
+.detailsLinkInput {
+    min-width: 0;
+    flex: 1;
+    padding: 9px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--ink-soft);
+    background: var(--card);
+    font: inherit;
+    font-size: 0.8rem;
+}
+
+.copyLinkBtn,
+.extendLinkBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 8px 12px;
+    background: var(--card);
+    color: var(--green);
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.copyLinkBtn:hover:not(:disabled),
+.extendLinkBtn:hover:not(:disabled) {
+    border-color: var(--green);
+    background: var(--green-light);
+}
+
+.copyLinkBtn:disabled,
+.extendLinkBtn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.detailsLinkMeta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    color: var(--ink-soft);
+    font-size: 0.78rem;
+}
+
+.detailsLinkMeta strong { color: var(--ink); }
+.extendLinkBtn { margin-left: auto; }
+
+.detailsLinkActions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.detailsLinkActions .extendLinkBtn {
+    margin-left: 0;
+}
+
+.detailsFilterSelect {
+    min-width: 150px;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
+    color: var(--ink-soft);
+    padding: 8px 10px;
+    font: inherit;
+    font-size: 0.78rem;
+}
+
+.deletedDataBanner,
+.deleteWarning {
+    border: 1px solid #fecaca;
+    border-radius: var(--radius);
+    background: #fef2f2;
+    color: var(--red);
+    padding: 10px 12px;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.deleteWarning {
+    margin: 0 0 14px;
+    line-height: 1.5;
+}
+
+.dangerBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #fecaca;
+    border-radius: var(--radius);
+    background: #fff;
+    color: var(--red);
+    padding: 8px 12px;
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.dangerBtn:hover:not(:disabled) {
+    background: #fef2f2;
+}
+
+.dangerBtn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.detailsStatusBadge {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--border);
+    border-radius: 50px;
+    background: var(--bg-subtle);
+    color: var(--ink-soft);
+    padding: 4px 9px;
+    font-size: 0.68rem;
+    font-weight: 700;
+}
+
+.resendDialog {
+    position: fixed;
+    z-index: 120;
+    top: 50%;
+    left: 50%;
+    width: min(420px, calc(100vw - 32px));
+    transform: translate(-50%, -50%);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--card);
+    box-shadow: var(--shadow-lg);
+    padding: 20px;
+}
+
+.resendDialog h3 {
+    margin: 0 0 16px;
+}
+
+.resendLabel {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--ink-soft);
+    font-size: 0.72rem;
+    font-weight: 800;
+}
+
+.resendInput {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    font: inherit;
+}
+
+.resendCheckbox {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    color: var(--ink-soft);
+    font-size: 0.78rem;
+}
+
+.resendActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 18px;
+}
+
+.detailsEmptyState {
+    color: var(--muted);
+    font-size: 0.82rem;
+    margin: 0;
+}
+
+.documentList {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.documentRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
+}
+
+.documentInfo {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.documentType {
+    color: var(--green);
+    font-size: 0.65rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.documentName {
+    overflow: hidden;
+    color: var(--ink);
+    font-size: 0.84rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.documentMeta {
+    color: var(--muted);
+    font-size: 0.72rem;
+}
+
+.documentActions {
+    display: flex;
+    gap: 7px;
+    flex-shrink: 0;
+}
+
+.documentBtn,
+.revealIdBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 8px 10px;
+    background: var(--card);
+    color: var(--green);
+    font: inherit;
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.documentBtn:hover,
+.revealIdBtn:hover:not(:disabled) {
+    border-color: var(--green);
+    background: var(--green-light);
+}
+
+.idRevealCard {
+    display: flex;
+    min-height: 38px;
+    align-items: center;
+}
+
+.revealedIdNumber {
+    color: var(--ink);
+    font-size: 0.9rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+}
+
+.revealIdBtn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.printBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
+    color: var(--green);
+    padding: 7px 10px;
+    font: inherit;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.under18Banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid #fde68a;
+    border-radius: var(--radius);
+    background: #fffbeb;
+    color: var(--amber);
+    padding: 10px 12px;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.detailGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.detailCard {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--card);
+    padding: 14px;
+}
+
+.detailCard h4 {
+    margin: 0 0 10px;
+    color: var(--ink);
+    font-size: 0.82rem;
+}
+
+.detailField {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    border-top: 1px solid var(--border);
+    padding: 8px 0;
+}
+
+.sensitiveDetailField {
+    /* Print visibility is controlled by the print stylesheet. */
+}
+
+.detailFieldMissing {
+    border-left: 3px solid #dc2626;
+    background: #fef2f2;
+    padding-left: 8px;
+}
+
+.detailFieldLabel {
+    color: var(--muted);
+    font-size: 0.65rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.detailFieldValueRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.detailFieldValue {
+    min-width: 0;
+    color: var(--ink);
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+}
+
+.fieldCopyBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--card);
+    color: var(--green);
+    padding: 5px 7px;
+    font: inherit;
+    font-size: 0.68rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
 /* ─────────────────────────────────────────────────
    UNIVERSITY SECTION
 ───────────────────────────────────────────────── */
@@ -1213,4 +1608,44 @@
     }
 
     .uniFieldsGrid { grid-template-columns: 1fr; }
+    .detailGrid { grid-template-columns: 1fr; }
+}
+
+@media print {
+    .topBar,
+    .statsRow,
+    .urgentBanner,
+    .toolbar,
+    .modalFooter,
+    .detailsLinkCard,
+    .documentList,
+    .documentRow,
+    .idRevealCard,
+    .fieldCopyBtn,
+    .printBtn,
+    .sensitiveDetailField {
+        display: none !important;
+    }
+
+    .modal {
+        position: static;
+        max-height: none;
+        width: 100%;
+        border: 0;
+        box-shadow: none;
+    }
+
+    .modalInner {
+        max-height: none;
+        width: 100%;
+        border: 0;
+    }
+
+    .modalBody {
+        overflow: visible;
+    }
+
+    .detailGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }

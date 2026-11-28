@@ -3,6 +3,11 @@ import mongoose from "mongoose";
 // Define the schema for the admin credentials
 const adminCredentialSchema = new mongoose.Schema(
     {
+        AdminName: {
+            type: String,
+            trim: true,
+            required: true,
+        },
         email: {
             type: String,
             required: true,

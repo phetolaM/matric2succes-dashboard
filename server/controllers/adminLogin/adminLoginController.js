@@ -34,10 +34,14 @@ export const adminLogin = async (req, res) => {
         console.log("Password match");
 
         // Generate JWT token
-        const token = jwt.sign({ email: admin.email }, process.env.JWT_SECRET, {
-            // Increase token lifetime to 1 day
-            expiresIn: "1d",
-        });
+        const token = jwt.sign(
+            { email: admin.email, adminName: admin.adminName },
+            process.env.JWT_SECRET,
+            {
+                // Increase token lifetime to 1 day
+                expiresIn: "30min",
+            },
+        );
 
         console.log("Login successful");
         res.json({ success: true, token });

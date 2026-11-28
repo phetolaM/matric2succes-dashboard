@@ -7,7 +7,7 @@
 }
 
 .inner {
-    max-width: 1200px;
+    /* max-width: 1200px; */
     margin: 0 auto;
     padding: 2.5rem 1.5rem 3rem;
 }
@@ -122,8 +122,8 @@
 
 .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+    gap: 2rem;
     margin-top: 1rem;
 }
 
@@ -462,4 +462,84 @@
     .titleBlock {
         width: 100%;
     }
+}
+
+
+/* ---- Filter bar ---- */
+.filterBar {
+    display: flex;
+    align-items: flex-end;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin: 0 0 1rem;
+    padding: 0.85rem 1rem;
+    background: #fff;
+    border: 1px solid #e6efe9;
+    border-radius: 12px;
+    box-shadow: 0 8px 20px rgba(11, 67, 48, 0.05);
+}
+
+.filterGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 180px;
+}
+
+.filterLabel {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #7c8a83;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.filterSelect {
+    appearance: none;
+    background-color: #f9fbfa;
+    border: 1px solid #d9e5dd;
+    border-radius: 10px;
+    padding: 0.55rem 2rem 0.55rem 0.75rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #0f1e19;
+    cursor: pointer;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%230b4330' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+    background-repeat: no-repeat;
+    background-position: right 0.65rem center;
+    transition: all 0.2s ease;
+}
+
+.filterSelect:hover {
+    border-color: #0b4330;
+    background-color: #fff;
+}
+
+.filterSelect:focus {
+    outline: none;
+    border-color: #0b4330;
+    box-shadow: 0 0 0 3px rgba(11, 67, 48, 0.12);
+}
+
+.clearFilterBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.55rem 0.9rem;
+    border-radius: 10px;
+    border: 1px solid #fecaca;
+    background: #fff5f5;
+    color: #b42318;
+    font-weight: 600;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    height: 38px;
+    align-self: flex-end;
+}
+
+.clearFilterBtn:hover {
+    background: #fee2e2;
+    border-color: #fca5a5;
+    transform: translateY(-1px);
 }
