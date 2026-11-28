@@ -6,7 +6,7 @@ import { FiArrowLeft, FiPlus, FiTrash2, FiX } from "react-icons/fi";
 
 
 import styles from "../../shared.module.css";
-import formStyles from "../SMUForm.module.css";
+import formStyles from "../1.Module.css";
 import {
     UNIVERSITY_CODE, UNIVERSITY_NAME, CAMPUS_OPTIONS, FACULTY_OPTIONS,
     DURATION_OPTIONS, METHOD_OPTIONS, LEVEL_OPTIONS, LANGUAGE_RULE_OPTIONS,
@@ -14,7 +14,7 @@ import {
     emptyAdditionalSubjects, emptyGroup, emptyRequirement,
     formatLabel, availableSubjectsForAnd, availableSubjectsForGroupOption,
      normalizeCourse,   //<- add this line in the EDIT page only
-} from "../SMUCourseNormalizer";
+} from "../1.CourseNormilizer";
 
 
 
